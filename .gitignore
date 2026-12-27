@@ -1,0 +1,5 @@
+node_modules/
+apps/web/dist/
+packages/light/out/
+__pycache__/
+.clips/

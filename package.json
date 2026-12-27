@@ -1,0 +1,14 @@
+{
+  "name": "home-visualizer",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "build": "node apps/web/build.mjs",
+    "start": "npm run build && node packages/checks/serve.cjs",
+    "check": "npm run build && node packages/checks/check.cjs",
+    "shots": "npm run build && node packages/checks/shots.cjs",
+    "clips": "npm run build && node packages/checks/clips.cjs"
+  },
+  "dependencies": { "three": "0.188.0" },
+  "devDependencies": { "playwright": "1.63.0" }
+}
