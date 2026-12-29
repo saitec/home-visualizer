@@ -1,13 +1,20 @@
-// Takes every picture in docs/shots from the built site. Run it again whenever the house changes.
-const path = require('path'), { chromium } = require('playwright'), { serve, ARGS, ready } = require('./serve.cjs');
-const OUT = path.join(__dirname, '../../docs/shots'), day = h => `__home.hour=${h}`, walk = t => `__home.setMode('walk');__home.seek(${t})`, build = b => `__home.setMode('build');__home.st.built=${b};__home.light();__home.sync()`, floor = f => `__home.hour=10;__home.setMode('floors');__home.setFloor(${f})`;
-const WIDE = [['sunrise', day(7)], ['noon', day(12.5)], ['golden', day(17.6)], ['night', day(20)], ['back', day(20) + ';__home.orb.az=205;__home.camera()'], ['frame', build(4.6)], ['brick', build(6.6)], ['plaster', build(8.3)], ['apart', floor(1)], ['ground', floor(2) + ";__home.setMode('names')"], ['second', floor(4) + ";__home.setMode('names')"], ['rooms', "__home.setMode('rooms')"], ['porch', walk(9.2)], ['foyer', walk(26.4)], ['pooja', walk(36.6)], ['hall', walk(46.2)], ['courtyard', walk(54.8)], ['dining', walk(63.4)], ['office', walk(105)], ['front', walk(0)]];
-const PHONE = [['phone-day', day(9)], ['phone-night', day(20)], ['phone-floors', floor(4) + ";__home.setMode('names')"], ['phone-walk', walk(0)]];
+// Takes every picture in docs/shots from the built site, and the preview people see in a chat. Run it again whenever the house changes.
+// node shots.cjs             all of them
+// node shots.cjs court night only names with these words
+const path = require('path'), fs = require('fs'), { chromium } = require('playwright'), { serve, ARGS, ready, all } = require('./serve.cjs');
+const OUT = path.join(__dirname, '../../docs/shots'), only = process.argv.slice(2), want = n => !only.length || only.some(o => n.includes(o));
+// draws until the light, the reflections and the brightness have settled
+const SETTLE = `for (let i = 0; i < 6; i++) { __home.V.touch(); __home.frame(performance.now() + i * 900); }`, NIGHT = `__home.st.t = __home.st.tt = 1; __home.V.time(1); __home.V.relight(); __home.setNight(true);`;
 (async () => {
-  const s = await serve(), b = await chromium.launch({ args: ARGS });
-  const take = async (list, o) => { for (const [name, js] of list) { const p = await b.newPage({ ...o, reducedMotion: 'reduce' }); await p.goto(s.url); await ready(p); await p.evaluate(js + ';0'); await p.waitForTimeout(1500); await p.screenshot({ path: `${OUT}/${name}.jpg`, quality: 84, type: 'jpeg' }); console.log(name); await p.close(); } };
-  const wide = { viewport: { width: 1280, height: 800 }, deviceScaleFactor: 1.5 }, n = Math.ceil(WIDE.length / 3);
-  if (process.argv[2] !== 'preview') await Promise.all([take(WIDE.slice(0, n), wide), take(WIDE.slice(n, 2 * n), wide), take(WIDE.slice(2 * n), wide), take(PHONE, { viewport: { width: 390, height: 844 }, deviceScaleFactor: 2 })]);
-  const p = await b.newPage({ viewport: { width: 1200, height: 630 }, reducedMotion: 'reduce', deviceScaleFactor: 1.5 }); await p.goto(s.url); await ready(p); await p.addStyleTag({ content: '#dock{opacity:0}#sound,header{display:none}' }); await p.evaluate("__home.orb.d=52;__home.hour=9;0"); await p.evaluate("__home.orb.y=10.5;__home.camera();0"); await p.waitForTimeout(1200); await p.screenshot({ path: path.join(__dirname, '../../apps/web/src/home.jpg'), quality: 82, type: 'jpeg' });
+  const s = await serve(), b = await chromium.launch({ args: ARGS }); fs.mkdirSync(OUT, { recursive: true });
+  const open = async (o, q = '?fast') => { const p = await b.newPage({ reducedMotion: 'reduce', ...o }); await p.addInitScript(() => { window.__hold = true; }); await p.goto(s.url + q); await all(p); await p.evaluate(`document.querySelector('#hint').classList.remove('on')`); return p; };
+  const snap = (p, name, file) => p.screenshot({ path: file || `${OUT}/${name}.jpg`, quality: 86, type: 'jpeg' }).then(() => console.log(name));
+  const rooms = async (o, pre, names, night) => { const list = names.filter(n => want(pre + n + (night ? '-evening' : ''))); if (!list.length) return; const p = await open(o); if (night) await p.evaluate(NIGHT); for (const n of list) { await p.evaluate(`(async () => { await __home.go('${n}', true); ${SETTLE} })()`); await p.waitForTimeout(400); await snap(p, pre + n + (night ? '-evening' : '')); } await p.close(); };
+  const wide = { viewport: { width: 1280, height: 800 }, deviceScaleFactor: 1.5 }, phone = { viewport: { width: 390, height: 844 }, deviceScaleFactor: 2, hasTouch: true, isMobile: true };
+  const places = JSON.parse(fs.readFileSync(path.join(__dirname, '../../apps/web/src/home/plan.json'), 'utf8')).places.map(p => p.k);
+  await rooms(wide, '', places); await rooms(wide, '', ['court', 'hall', 'dining', 'pooja', 'bed', 'terrace', 'front'], true); await rooms(phone, 'phone-', ['court', 'kitchen', 'front']); await rooms(phone, 'phone-', ['court'], true);
+  for (const [pre, o] of [['', wide], ['phone-', phone]]) for (const [n, id] of [['places', '#bPlaces'], ['plans', '#bPlans']]) if (want(pre + n)) { const p = await open(o); await p.evaluate(SETTLE); await p.locator(id).click(); await p.waitForTimeout(900); await snap(p, pre + n); await p.close(); }
+  if (want('loading')) { const p = await b.newPage({ ...wide }); await p.route(/f1_shell/, r => new Promise(() => { })); await p.goto(s.url); await p.waitForTimeout(6000); await snap(p, 'loading'); await p.close(); }
+  if (want('preview')) { const p = await open({ viewport: { width: 1200, height: 630 }, deviceScaleFactor: 1 }); await p.addStyleTag({ content: 'nav,#here,#hint,#stick{display:none!important}' }); await p.evaluate(`(async () => { await __home.go('front', true); ${NIGHT} ${SETTLE} })()`); await p.waitForTimeout(400); await snap(p, 'preview', path.join(__dirname, '../../apps/web/src/home.jpg')); await p.close(); }
   await b.close(); s.close();
 })();

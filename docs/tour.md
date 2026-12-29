@@ -2,24 +2,44 @@
 
 Every picture comes from the real site, taken by `npm run shots`. The films come from `npm run clips`.
 
-![Walking through the house](walk.gif)
+**[Watch the film](film.mp4)**, 53 seconds, from the plan to the front of the house at dusk.
 
-## Through the day
+![Walking from the foyer to the dining table](walk.gif)
 
-<img src="shots/sunrise.jpg" width="400" alt="Sunrise"> <img src="shots/noon.jpg" width="400" alt="Midday"> <img src="shots/golden.jpg" width="400" alt="Golden hour"> <img src="shots/night.jpg" width="400" alt="Night, lamps on"> <img src="shots/back.jpg" width="400" alt="The back at night"> 
+## Ground floor
 
-## Being built
+<img src="shots/court.jpg" width="400" alt="Courtyard"> <img src="shots/foyer.jpg" width="400" alt="Foyer"> <img src="shots/hall.jpg" width="400" alt="Drawing hall"> <img src="shots/pooja.jpg" width="400" alt="Pooja"> <img src="shots/living.jpg" width="400" alt="Living"> <img src="shots/dining.jpg" width="400" alt="Dining"> <img src="shots/kitchen.jpg" width="400" alt="Kitchen"> <img src="shots/bed.jpg" width="400" alt="Bedroom"> 
 
-<img src="shots/frame.jpg" width="400" alt="The frame goes up"> <img src="shots/brick.jpg" width="400" alt="Brick"> <img src="shots/plaster.jpg" width="400" alt="Stone, windows and scaffolding"> 
+## First floor
 
-## The floors
+<img src="shots/gallery1.jpg" width="400" alt="Gallery"> <img src="shots/garden1.jpg" width="400" alt="Indoor garden"> <img src="shots/study1.jpg" width="400" alt="Kids’ study"> <img src="shots/bed1.jpg" width="400" alt="Back bedroom"> <img src="shots/office1.jpg" width="400" alt="Office"> <img src="shots/meet1.jpg" width="400" alt="Long table"> 
 
-<img src="shots/apart.jpg" width="400" alt="Every floor lifted"> <img src="shots/ground.jpg" width="400" alt="Ground floor"> <img src="shots/second.jpg" width="400" alt="Second floor"> 
+## Second floor
 
-## Inside
+<img src="shots/garden2.jpg" width="400" alt="Indoor garden"> <img src="shots/gallery2.jpg" width="400" alt="Gallery"> <img src="shots/bed2.jpg" width="400" alt="Corner bedroom"> 
 
-<img src="shots/front.jpg" width="400" alt="The road"> <img src="shots/porch.jpg" width="400" alt="Porch"> <img src="shots/foyer.jpg" width="400" alt="Foyer"> <img src="shots/pooja.jpg" width="400" alt="Pooja"> <img src="shots/hall.jpg" width="400" alt="Drawing hall"> <img src="shots/courtyard.jpg" width="400" alt="Courtyard"> <img src="shots/dining.jpg" width="400" alt="Living and dining"> <img src="shots/office.jpg" width="400" alt="Office"> <img src="shots/rooms.jpg" width="400" alt="The room list"> 
+## The terrace
+
+<img src="shots/terrace.jpg" width="400" alt="Terrace"> 
+
+## Outside
+
+<img src="shots/front.jpg" width="400" alt="Front"> <img src="shots/patio.jpg" width="400" alt="Patio"> 
+
+## In the evening
+
+<img src="shots/court-evening.jpg" width="400" alt="Courtyard in the evening"> <img src="shots/hall-evening.jpg" width="400" alt="Drawing hall in the evening"> <img src="shots/dining-evening.jpg" width="400" alt="Dining in the evening"> <img src="shots/pooja-evening.jpg" width="400" alt="Pooja in the evening"> <img src="shots/bed-evening.jpg" width="400" alt="Bedroom in the evening"> <img src="shots/terrace-evening.jpg" width="400" alt="Terrace in the evening"> <img src="shots/front-evening.jpg" width="400" alt="The front in the evening"> 
+
+## The buttons
+
+<img src="shots/places.jpg" width="400" alt="The Places button"> <img src="shots/plans.jpg" width="400" alt="The Plans button"> <img src="shots/loading.jpg" width="400" alt="The loading screen draws the ground floor"> 
 
 ## On a phone
 
-<img src="shots/phone-day.jpg" width="190" alt="On a phone: day"> <img src="shots/phone-night.jpg" width="190" alt="On a phone: night"> <img src="shots/phone-floors.jpg" width="190" alt="On a phone: floors"> <img src="shots/phone-walk.jpg" width="190" alt="On a phone: walk"> 
+<img src="shots/phone-court.jpg" width="190" alt="On a phone: courtyard"> <img src="shots/phone-kitchen.jpg" width="190" alt="On a phone: kitchen"> <img src="shots/phone-front.jpg" width="190" alt="On a phone: the front"> <img src="shots/phone-court-evening.jpg" width="190" alt="On a phone: courtyard in the evening"> <img src="shots/phone-places.jpg" width="190" alt="On a phone: Places"> <img src="shots/phone-plans.jpg" width="190" alt="On a phone: Plans"> 
+
+## The build-it page
+
+A simpler model, from empty land to the lamp at the door. [Open it](https://saitec.github.io/home-visualizer/build/).
+
+![The house being built](build.gif)

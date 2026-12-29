@@ -1,22 +1,19 @@
-// The tour as one long timeline: stand at a stop, walk to the next. Every moment is worked out once, so it can be played, scrubbed or scrolled either way.
-import { STOPS, PATHS } from './tour.js';
-const HZ = 20, STAND = 5, ease = u => u * u * (3 - 2 * u), wrap = a => Math.atan2(Math.sin(a), Math.cos(a)), mix = (a, b, k) => a + (b - a) * k, step = (a, b, x) => ease(Math.min(1, Math.max(0, (x - a) / (b - a))));
-const LEG = PATHS.map(f => { const p = []; for (let i = 0; i < f.length; i += 3) p.push(f.slice(i, i + 3)); const d = [0]; for (let i = 1; i < p.length; i++) d.push(d[i - 1] + Math.hypot(...p[i].map((v, k) => v - p[i - 1][k]))); return { p, d, len: d.at(-1) }; });
-const along = (L, s) => { s = Math.max(0, Math.min(L.len, s)); let i = 1; while (i < L.d.length - 1 && L.d[i] < s) i++; const k = (s - L.d[i - 1]) / (L.d[i] - L.d[i - 1] || 1); return L.p[i].map((v, n) => mix(L.p[i - 1][n], v, k)); };
-const aim = (a, b) => [Math.atan2(b[0] - a[0], b[2] - a[2]), Math.atan2(b[1] - a[1], Math.hypot(b[0] - a[0], b[2] - a[2]))];
-export const AT = []; const raw = []; let t = 0;
-STOPS.forEach((s, i) => {
-  AT.push(t); const look = aim(s.at, s.look); for (let n = 0; n < STAND * HZ; n++) raw.push([...s.at, ...look, i, 0]); t += STAND; const L = LEG[i]; if (!L) return;
-  const N = Math.round(Math.min(11, Math.max(3.6, L.len / 1.9)) * HZ), next = STOPS[i + 1], to = aim(next.at, next.look); let yaw = look[0];
-  for (let n = 0; n < N; n++) { const u = (n + 1) / N, s = ease(u) * L.len, p = along(L, s), q = along(L, s + 1.7), flat = Math.hypot(q[0] - p[0], q[2] - p[2]); if (flat > .5) yaw = Math.atan2(q[0] - p[0], q[2] - p[2]);
-    const outside = STOPS[i].f === null && next.f === null || next.f === null, a = outside ? aim(p, STOPS[i].look.map((v, k) => mix(v, next.look[k], ease(u)))) : null, out = 1 - step(0, .22, u), into = step(.74, 1, u); let y = outside ? a[0] : yaw + wrap(look[0] - yaw) * out; if (!outside) y += wrap(to[0] - y) * into; const e = outside ? a[1] : mix(mix(-.05, look[1], out), to[1], into);
-    raw.push([...p, y, e, i, u]); }
-  t += N / HZ; });
-for (let i = 1; i < raw.length; i++) raw[i][3] = raw[i - 1][3] + wrap(raw[i][3] - raw[i - 1][3]);   // no jumps through a full turn
-for (const [k, w] of [[3, 11], [4, 9]]) for (let pass = 0; pass < 2; pass++) { const v = raw.map(r => r[k]); let sum = 0; const pre = [0]; for (const x of v) pre.push(sum += x); raw.forEach((r, i) => { const a = Math.max(0, i - w), b = Math.min(v.length, i + w + 1), m = Math.min(i - a, b - i - 1); r[k] = (pre[i + m + 1] - pre[i - m]) / (2 * m + 1); }); }
-export const LENGTH = raw.length / HZ - .1; export { STOPS };
-export function pose(t) {
-  const x = Math.max(0, Math.min(raw.length - 1.001, t * HZ)), i = x | 0, k = x - i, a = raw[i], b = raw[Math.min(raw.length - 1, i + 1)], v = a.slice(0, 5).map((q, n) => mix(q, b[n], k)), at = a[5], u = a[6], A = STOPS[at], B = STOPS[at + 1] || A, near = (x, y, z) => step(3.5, 2.3, Math.hypot(v[0] - x, v[1] - y, v[2] - z)), room = s => s.f === null || s.f === 3 ? 0 : s.name === 'Balcony' ? .25 : 1;
-  const front = near(-.72, 1.9, .16);
-  return { x: v[0], y: v[1], z: v[2], yaw: v[3], pitch: v[4], stop: u > .62 ? at + 1 : at, still: u === 0, hour: mix(A.h, B.h, step(.05, .95, u)), inside: at === 2 ? step(1.2, -1.2, v[2]) : mix(room(A), room(B), step(.35, .75, u)), wall: at === 0 ? 1 - step(.1, .7, u) : at === 1 ? 0 : at === 2 ? step(.72, 1, u) : 1, doors: [front, front, near(-.72, 9.35, -1.46)] };
+// Where you can stand, and how to get there. A grid of 10 cm squares, up to four floors deep, made by packages/house/walkmap.py.
+export async function Walk({ nx, nz, c, x0, z0 }) {
+  const L = new Uint16Array(await new Response((await fetch('home/g/walk.bin')).body.pipeThrough(new DecompressionStream('gzip'))).arrayBuffer()), N = nx * nz;
+  const at = (i, j, y, up = .24) => { if (i < 0 || j < 0 || i >= nx || j >= nz) return -1; let b = -1, d = up; for (let l = 0; l < 4; l++) { const v = L[l * N + j * nx + i]; if (!v) break; const e = Math.abs(v / 200 - 1 - y); if (e < d) { d = e; b = l; } } return b; };
+  const H = (l, i, j) => L[l * N + j * nx + i] / 200 - 1, I = x => Math.floor((x - x0) / c), J = z => Math.floor((z - z0) / c), X = i => (i + .5) * c + x0, Z = j => (j + .5) * c + z0;
+  const ok = (x, z, y) => { const i = I(x), j = J(z), l = at(i, j, y); return l < 0 ? null : H(l, i, j); };
+  function slide(x, z, y, dx, dz) { let h = ok(x + dx, z + dz, y); if (h != null) return { x: x + dx, z: z + dz, y: h }; h = ok(x + dx, z, y); if (h != null && Math.abs(dx) > 1e-5) return { x: x + dx, z, y: h }; h = ok(x, z + dz, y); if (h != null && Math.abs(dz) > 1e-5) return { x, z: z + dz, y: h }; return { x, z, y }; }
+  function near(x, z, y, r = 1.5) { let b = null, bd = 1e9; const R = Math.ceil(r / c), a = I(x), q = J(z); for (let j = q - R; j <= q + R; j++) for (let i = a - R; i <= a + R; i++) { if (i < 0 || j < 0 || i >= nx || j >= nz) continue; for (let l = 0; l < 4; l++) { const v = L[l * N + j * nx + i]; if (!v) break; const h = v / 200 - 1, d = Math.hypot(X(i) - x, Z(j) - z) + Math.abs(h - y) * 1.2; if (Math.abs(h - y) < 1.9 && d < bd) { bd = d; b = { x: X(i), z: Z(j), y: h }; } } } return bd < r + 1.9 ? b : null; }
+  const clear = (a, b) => { let y = a.y; const d = Math.hypot(b.x - a.x, b.z - a.z), n = Math.ceil(d / .06); for (let k = 1; k <= n; k++) { const h = ok(a.x + (b.x - a.x) * k / n, a.z + (b.z - a.z) * k / n, y); if (h == null) return false; y = h; } return Math.abs(y - b.y) < .3; };
+  function path(x, z, y, to) {   // shortest way over the grid, then pulled straight
+    const s0 = near(x, z, y, .5); if (!s0) return null; const id = (i, j, l) => l * N + j * nx + i, si = I(s0.x), sj = J(s0.z), sl = at(si, sj, s0.y, .3), ti = I(to.x), tj = J(to.z), tl = at(ti, tj, to.y, .3); if (sl < 0 || tl < 0) return null;
+    const G = new Map(), from = new Map(), goal = id(ti, tj, tl), h = (i, j) => Math.hypot(i - ti, j - tj), Q = [], put = (f, n) => { let k = Q.push([f, n]) - 1; while (k) { const p = k - 1 >> 1; if (Q[p][0] <= Q[k][0]) break;[Q[p], Q[k]] = [Q[k], Q[p]]; k = p; } }, take = () => { const t = Q[0], e = Q.pop(); if (Q.length) { Q[0] = e; let k = 0; for (; ;) { let m = k, a = 2 * k + 1; if (a < Q.length && Q[a][0] < Q[m][0]) m = a; if (a + 1 < Q.length && Q[a + 1][0] < Q[m][0]) m = a + 1; if (m === k) break;[Q[m], Q[k]] = [Q[k], Q[m]]; k = m; } } return t[1]; };
+    const s = id(si, sj, sl); G.set(s, 0); put(h(si, sj), s); const shut = new Set(); let found = false;
+    while (Q.length) { const n = take(); if (shut.has(n)) continue; shut.add(n); if (n === goal) { found = true; break; } const l = Math.floor(n / N), r = n - l * N, j = Math.floor(r / nx), i = r - j * nx, y0 = H(l, i, j), g = G.get(n); for (let dj = -1; dj <= 1; dj++) for (let di = -1; di <= 1; di++) { if (!di && !dj) continue; const m = at(i + di, j + dj, y0); if (m < 0) continue; if (di && dj && (at(i + di, j, y0) < 0 || at(i, j + dj, y0) < 0)) continue; let edge = 0; if (at(i + di * 2, j + dj * 2, y0) < 0) edge = .7; const q = id(i + di, j + dj, m), c2 = g + Math.hypot(di, dj) + edge; if (c2 < (G.get(q) ?? 1e9)) { G.set(q, c2); from.set(q, n); put(c2 + h(i + di, j + dj), q); } } }
+    if (!found) return null; const P = []; for (let n = goal; n !== undefined; n = from.get(n)) { const l = Math.floor(n / N), r = n - l * N, j = Math.floor(r / nx), i = r - j * nx; P.push({ x: X(i), z: Z(j), y: H(l, i, j) }); } P.reverse();
+    const out = [P[0]]; let k = 0; while (k < P.length - 1) { let m = Math.min(P.length - 1, k + 90); while (m > k + 1 && !clear(P[k], P[m])) m = Math.max(k + 1, m - Math.max(1, (m - k) >> 3)); out.push(P[m]); k = m; } return out.slice(1);
+  }
+  return { ok, slide, near, path };
 }

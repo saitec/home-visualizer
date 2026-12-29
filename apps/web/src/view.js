@@ -1,137 +1,245 @@
-// The model. All of its light was worked out beforehand and saved as pictures, so a frame here is one lookup per pixel:
-// three suns, the sky, the evening lamps, the room light and the opened-up floors are kept apart and mixed by the hour.
+// Draws the house. The soft light was worked out once, slowly, and saved. Only the sun, the shine and the glass are worked out live.
 import * as THREE from 'three';
-import { PARTS, DOORS, DATA } from './house-data.js';
+import { KTX2Loader } from './lib/KTX2Loader.js';
 
-const HOMES = ['site', 'front', 'f0', 'f1', 'f2', 'f3'], CH = ['sky', 'sunA', 'sunB', 'sunC', 'lamp', 'fill', 'open'];
-const col = h => new THREE.Color(h), lerp = (a, b, t) => a + (b - a) * t, clamp = (x, a = 0, b = 1) => Math.min(b, Math.max(a, x)), smooth = (a, b, x) => { x = clamp((x - a) / (b - a)); return x * x * (3 - 2 * x); };
+const V3 = THREE.Vector3, vec = (a, b, c) => new V3(a, b, c), rad = Math.PI / 180;
+const SUN = vec(-Math.cos(43 * rad) * Math.cos(28 * rad), Math.sin(43 * rad), Math.cos(43 * rad) * Math.sin(28 * rad));
+const SUNCOL = new THREE.Color(1, .91, .78).multiplyScalar(6.2 / Math.PI);
 
+// ---------- one small shader for everything solid ----------
 const COMMON = /* glsl */`
-uniform vec3 uL[7]; uniform sampler2D uA, uB; uniform float uEx;
-float un(float v, float s) { return pow(v, 2.2) * s; }
-vec3 light(vec4 a, vec3 b) { return uL[0] * un(a.x, 1.3) + uL[1] * un(a.y, 1.4) + uL[2] * un(a.z, 1.4) + uL[3] * un(a.w, 1.4) + uL[4] * un(b.x, 5.) + uL[5] * un(b.y, 2.5) + uL[6] * un(b.z, 1.7); }
-// keeps colours true and rolls off only the very brightest part
-vec3 tone(vec3 c) { float x = min(c.r, min(c.g, c.b)), o = .3 * (x < .08 ? x - 6.25 * x * x : .04); c -= o; float p = max(c.r, max(c.g, c.b)); if (p < .74) return c; float d = .26, n = 1. - d * d / (p + d - .74); c *= n / p; float g = 1. - 1. / (.15 * (p - n) + 1.); return mix(c, vec3(n), g); }
-vec3 srgb(vec3 c) { return mix(c * 12.92, 1.055 * pow(max(c, 0.), vec3(1. / 2.4)) - .055, step(.0031308, c)); }
-float noise(vec2 p) { return fract(52.9829189 * fract(dot(p, vec2(.06711056, .00583715)))) - .5; }`;
-
-const VS = /* glsl */`
-in vec4 aP, aN, aC, aA, aB, aT; in vec2 aU;
-uniform float uLift, uBuilt; uniform vec3 uHinge; // x, z, angle
-out vec3 vP, vC; out vec4 vN, vA, vB; centroid out vec2 vU; flat out ivec2 vK;
-void main() {
-  vec3 p = aP.xyz * 32.767, n = aN.xyz; // stored in millimetres
-  float t0 = aT.x * 12.75, t1 = aT.y * 12.75, k = clamp((uBuilt - t0) / .55, 0., 1.), gone = t1 > 12.6 ? 0. : clamp((uBuilt - t1 + .3) / .3, 0., 1.);
-  float e = 1. - pow(1. - k, 3.); if (t0 <= 0.) k = e = 1.;
-  if (uHinge.z != 0.) { float c = cos(uHinge.z), s = sin(uHinge.z); vec2 d = p.xz - uHinge.xy; p.xz = uHinge.xy + vec2(c * d.x + s * d.y, c * d.y - s * d.x); n.xz = vec2(c * n.x + s * n.z, c * n.z - s * n.x); }
-  vP = p; vN = vec4(n, aN.w); vC = aC.rgb; vA = aA; vB = aB; vU = vec2(aU.x, 1. - aU.y); vK = ivec2(int(aC.a * 255. + .5), int(aT.w * 255. + .5));
-  p.y += uLift + (1. - e) * (.6 + aT.z * 2.55) * 1.6 + gone * 1.2;
-  gl_Position = k <= 0. || gone >= 1. ? vec4(0., 0., -9., 1.) : projectionMatrix * viewMatrix * vec4(p, 1.);
-  vP.y += uLift;
-}`;
-
+uniform float uMix, uExp, uRaw, uNight; uniform vec2 uLg;
+vec3 dec(vec3 v){ return exp2(uLg.x + v * (uLg.y - uLg.x)); }
+// AgX, the same film look the still pictures use
+vec3 agx(vec3 c){
+  c *= uExp * mix(1.3, 1.08, uNight); c *= mix(vec3(.92, 1., 1.19), vec3(.93, 1., 1.13), uNight);   // white walls should look white in the morning
+  const mat3 a = mat3(.6274, .0691, .0164, .3293, .9195, .0880, .0433, .0113, .8956);
+  const mat3 b = mat3(1.6605, -.1246, -.0182, -.5876, 1.1329, -.1006, -.0728, -.0083, 1.1187);
+  const mat3 i = mat3(.856627153315983, .137318972929847, .11189821299995, .0951212405381588, .761241990602591, .0767994186031903, .0482516061458583, .101439036467562, .811302368396859);
+  const mat3 o = mat3(1.1271005818144368, -.1413297634984383, -.14132976349843826, -.11060664309660323, 1.157823702216272, -.11060664309660294, -.016493938717834573, -.016493938717834257, 1.2519364065950405);
+  c = i * (a * c); c = clamp((log2(max(c, 1e-10)) + 12.47393) / (4.026069 + 12.47393), 0., 1.);
+  vec3 x2 = c * c, x4 = x2 * x2; c = 15.5 * x4 * x2 - 40.14 * x4 * c + 31.96 * x4 - 6.868 * x2 * c + .4298 * x2 + .1191 * c - .00232;
+  c = b * pow(max(o * c, 0.), vec3(2.2)); return clamp(c, 0., 1.);
+}
+vec4 show(vec3 c, float a){ if(uRaw > .5) return vec4(min(c, 40.), a); c = agx(c); c = mix(c * 12.92, 1.055 * pow(c, vec3(1. / 2.4)) - .055, step(.0031308, c)); c = clamp(.46 + (c - .46) * 1.1, 0., 1.);
+  return vec4(c + (fract(52.9829189 * fract(dot(gl_FragCoord.xy, vec2(.06711056, .00583715)))) - .5) / 255., a); }
+`;
 const ENV = /* glsl */`
-uniform vec3 uSkyHi, uSkyLo;
-// a photo studio to reflect: a pale room with two long soft lights
-vec3 studio(vec3 r) { vec3 c = mix(uSkyLo, uSkyHi, smoothstep(-.1, .7, r.y)); float a = atan(r.x, r.z); c += uSkyHi * 1.6 * smoothstep(.62, .7, r.y) * smoothstep(.96, .9, r.y); c += uSkyHi * .9 * smoothstep(.10, .16, r.y) * smoothstep(.42, .36, r.y) * smoothstep(.55, .45, abs(abs(a) - 1.0)); return c * (r.y < -.1 ? .55 : 1.); }`;
-
-const FS = /* glsl */`
-in vec3 vP, vC; in vec4 vN, vA, vB; centroid in vec2 vU; flat in ivec2 vK; out vec4 o;
-uniform float uBuilt, uOn, uRaw; uniform vec3 uEye, uWarm; uniform sampler2D uCut;
+uniform samplerCube uEnvA, uEnvB; uniform vec3 uLoA, uHiA, uAtA, uLoB, uHiB, uAtB; uniform float uEnvT, uEnvLum, uShine;
+vec3 box(vec3 p, vec3 r, vec3 lo, vec3 hi, vec3 at){ if(any(lessThan(p, lo - .3)) || any(greaterThan(p, hi + .3))) return r; vec3 a = (hi - p) / r, b = (lo - p) / r, m = max(a, b); return p + r * max(min(m.x, min(m.y, m.z)), .05) - at; }
+vec3 env(vec3 p, vec3 r, float rough){ float l = pow(rough, .7) * 6.5; vec3 c = textureLod(uEnvA, box(p, r, uLoA, uHiA, uAtA), l).rgb; if(uEnvT > 0.) c = mix(c, textureLod(uEnvB, box(p, r, uLoB, uHiB, uAtB), l).rgb, uEnvT); return c; }
+`;
+const VERT = /* glsl */`
+in vec3 position; in vec4 normal; in vec2 uv;
+uniform mat4 modelMatrix, viewMatrix, projectionMatrix; uniform mat4 uSunMat;
+out vec3 vP, vN; out vec2 vUv; out vec4 vS;
+#ifdef LMAP
+in vec2 lm; out vec2 vL;
+#else
+in vec3 ld, le; out vec3 vD, vE;
+#endif
+#ifdef COL
+in vec3 col; out vec3 vC;
+#endif
+void main(){ vec4 w = modelMatrix * vec4(position, 1.); vP = w.xyz; mat3 m = mat3(modelMatrix); vN = m * (normal.xyz / vec3(dot(m[0], m[0]), dot(m[1], m[1]), dot(m[2], m[2]))); vUv = uv;
+#ifdef LMAP
+ vL = lm;
+#else
+ vD = ld; vE = le;
+#endif
+#ifdef COL
+ vC = col * col;
+#endif
+ vS = uSunMat * vec4(w.xyz + normalize(vN) * .025, 1.); gl_Position = projectionMatrix * viewMatrix * w; }`;
+const FRAG = /* glsl */`
+precision highp float; precision highp sampler2DShadow;
+in vec3 vP, vN; in vec2 vUv; in vec4 vS; out vec4 outC;
+#ifdef LMAP
+in vec2 vL; uniform sampler2D uDay, uEve;
+#else
+in vec3 vD, vE;
+#endif
+#ifdef COL
+in vec3 vC;
+#endif
+uniform vec3 cameraPosition, uCol, uSunDir, uSunCol; uniform float uRough, uMetal, uCloth, uCoat, uSunOn, uShTex; uniform sampler2D uMap, uNor, uAlpha; uniform sampler2DShadow uShadow;
 ${COMMON}${ENV}
-void main() {
-  vec3 n = normalize(vN.xyz), v = normalize(uEye - vP), alb = pow(vC, vec3(2.2)); if (dot(n, v) < 0.) n = -n; float cover = 1.;
-  #ifdef CUT
-    float m = texture(uCut, vec2(vU.x, 1. - vU.y)).r; cover = clamp((m - .45) / max(fwidth(m), .001) + .5, 0., 1.); if (cover < .02) discard;
-  #endif
-  // while it is being built: brick, then plaster, then paint coming down the wall
-  if (vK.y == 1 && uBuilt < 9.2) { float lay = 6. + (14. - vP.y) / 15. * .95, pnt = 8. + (14. - vP.y) / 15. * .95; vec3 brick = vec3(.62, .27, .16) * (.94 + .12 * step(.12, fract(vP.y * 9.))), grey = vec3(.56, .555, .54); alb = mix(alb, mix(brick, grey, smoothstep(lay - .02, lay + .02, uBuilt)), 1. - smoothstep(pnt - .02, pnt + .02, uBuilt)); }
-  if (vK.y == 2) alb = mix(vec3(.56, .555, .54), alb, smoothstep(6.6, 7.6, uBuilt));
-  vec4 a = vB.w > .5 ? vA : texture(uA, vU); vec3 b = vB.w > .5 ? vB.xyz : texture(uB, vU).xyz;
-  float glow = un(b.y, 2.5); b.y = pow(clamp(glow * (.86 + .15 * n.y + .07 * n.x - .05 * n.z) / 2.5, 0., 1.), 1. / 2.2);
-  vec3 L = light(a, b);
-  if (uRaw > 0.) { vec3 s = normalize(vec3(.3, 1., .75)); L = max(L, uRaw * ((uL[0] + uL[6]) * (.62 + .3 * n.y) + (uL[1] + uL[2] + uL[3]) * max(dot(n, s), 0.) * .75) * (.55 + .45 * smoothstep(0., .7, glow))); }
-  vec3 c = alb * L; float f = pow(1. - clamp(dot(n, v), 0., 1.), 5.), open = clamp(dot(L, vec3(.33)) * 1.3, .05, 1.);
-  c += studio(reflect(-v, n)) * (vN.w * (.05 + .75 * f) + .03 * f) * open;
-  if (vK.x == 1) c += uWarm * uOn * 2.2; else if (vK.x == 2) c += alb * uWarm * uOn * .5; else if (vK.x == 3) c += vec3(.25) + uWarm * uOn * .6; else if (vK.x == 4) c += vec3(.35, .0, .0) * (.3 + uOn);
-  o = vec4(srgb(tone(c * uEx)) + noise(gl_FragCoord.xy) / 255., cover);
+float sunlit(){ vec3 s = vS.xyz * .5 + .5; if(any(lessThan(s.xy, vec2(0.))) || any(greaterThan(s.xy, vec2(1.)))) return 1.; float v = 0.; for(int y = -1; y <= 1; y++) for(int x = -1; x <= 1; x++) v += texture(uShadow, vec3(s.xy + vec2(x, y) * uShTex, s.z)); return v / 9.; }
+void main(){
+#ifdef CUT
+  if(texture(uAlpha, vUv).r < .45) discard;
+#endif
+  vec3 V = normalize(cameraPosition - vP), Ng = normalize(vN); if(!gl_FrontFacing && dot(Ng, V) < 0.) Ng = -Ng; vec3 N = Ng; vec2 uv = vec2(vUv.x, 1. - vUv.y);
+  vec3 base = uCol; float rough = uRough;
+#ifdef MAP
+  vec4 t = texture(uMap, uv); base = t.rgb; rough = t.a;
+#endif
+#ifdef COL
+  base = vC;
+#endif
+#ifdef NMAP
+  vec4 q = texture(uNor, uv); vec2 n2 = vec2(q.r, q.a) * 2. - 1.;
+  vec3 dx = dFdx(vP), dy = dFdy(vP); vec2 ux = dFdx(vUv), uy = dFdy(vUv); vec3 a = cross(dy, Ng), b = cross(Ng, dx), T = a * ux.x + b * uy.x, B = a * ux.y + b * uy.y; float im = inversesqrt(max(max(dot(T, T), dot(B, B)), 1e-20));
+  N = normalize(T * im * n2.x + B * im * n2.y + Ng * sqrt(max(1. - dot(n2, n2), .05)));
+#endif
+#ifdef LMAP
+  vec3 L = mix(dec(texture(uDay, vL).rgb), dec(texture(uEve, vL).rgb), uMix);
+#else
+  vec3 L = mix(dec(vD), dec(vE), uMix);
+#endif
+  float lum = dot(L, vec3(.3, .55, .15));
+  vec3 lean = normalize(vec3(-.45, .8, .35)); L *= clamp(1. + .55 * (dot(N, lean) - dot(Ng, lean)), .5, 1.6);   // bumps catch a little more or less of the soft light
+  vec3 F0 = mix(vec3(.04), base, uMetal), diff = base * (1. - uMetal), H = normalize(V + uSunDir), R = reflect(-V, N); float nv = max(dot(N, V), .02), nl = dot(N, uSunDir), sh = 0.;
+  if(uSunOn > .003 && dot(Ng, uSunDir) > 0.) sh = sunlit() * uSunOn;
+  vec3 c = diff * (L + uSunCol * max(nl, 0.) * sh);
+  if(uCloth > 0.) c += diff * vec3(.8, .68, .5) * uSunCol * uCloth * max(-nl, 0.) * uSunOn * .9;
+  vec4 k = rough * vec4(-1., -.0275, -.572, .022) + vec4(1., .0425, 1.04, -.04); float a4 = min(k.x * k.x, exp2(-9.28 * nv)) * k.x + k.y; vec2 ab = vec2(-1.04, 1.04) * a4 + k.zw;
+  float occ = mix(clamp(lum / uEnvLum * 1.6, .12, 1.15), 1., .0), keep = mix(1., occ, clamp(rough * 1.6, .25, 1.)) * uShine;
+  c += (F0 * ab.x + ab.y) * env(vP, R, rough) * keep;
+  if(sh > 0.){ float al = max(rough * rough, .03), nh = max(dot(N, H), 0.), d = nh * nh * (al * al - 1.) + 1.; c += min(F0 * al * al / (4. * d * d * max(.1, dot(H, V) * dot(H, V) * (rough + .5))), vec3(3.)) * uSunCol * max(nl, 0.) * sh; }
+  if(uCoat > 0.){ float f = .04 + .96 * pow(1. - nv, 5.); c = mix(c, env(vP, reflect(-V, Ng), .06), f); }
+  outC = show(c, 1.);
 }`;
-
-const GLASS = /* glsl */`
-in vec3 vP, vC; in vec4 vN, vA, vB; centroid in vec2 vU; flat in ivec2 vK; out vec4 o; uniform vec3 uEye; uniform float uGlass;
+const THIN = /* glsl */`
+precision highp float; in vec3 vP, vN; in vec2 vUv; in vec4 vS; in vec3 vD, vE; out vec4 outC; uniform vec3 cameraPosition, uCol; uniform float uKind;
 ${COMMON}${ENV}
-void main() { vec3 n = normalize(vN.xyz), v = normalize(uEye - vP); if (dot(n, v) < 0.) n = -n; float f = pow(1. - clamp(dot(n, v), 0., 1.), 5.); vec3 c = srgb(tone(studio(reflect(-v, n)) * uEx)); o = vec4(c, mix(.05, uGlass, .6) * .6 + .6 * f); }`;
+void main(){ vec3 V = normalize(cameraPosition - vP), N = normalize(vN); if(dot(N, V) < 0.) N = -N;
+  if(uKind > .5){ outC = show(mix(vec3(1., .96, .9) * .75, vec3(1., .74, .46) * 14., uMix), 1.); return; }
+  float f = .04 + .96 * pow(1. - max(dot(N, V), 0.), 5.); f = min(f * 1.6, .85); vec3 c = env(vP, reflect(-V, N), .02); float a = clamp(f + .02, 0., 1.); outC = uRaw > .5 ? vec4(0.) : show(c, a); }`;
+const FLATVERT = `in vec3 position; uniform mat4 modelMatrix, viewMatrix, projectionMatrix; in vec2 uv; out vec2 vUv; void main(){ vUv = uv; gl_Position = projectionMatrix * viewMatrix * modelMatrix * vec4(position, 1.); }`;
 
-const FLOOR = /* glsl */`
-in vec3 vP; centroid in vec2 vU; out vec4 o; uniform vec3 uBg, uWarm; uniform float uOpen, uShade;
-${COMMON}
-// the page itself: only shadows and lamplight show on it, and both fade out to nothing
-void main() { vec4 a = texture(uA, vU); vec3 b = texture(uB, vU).xyz, one = uL[0] + uL[1] * uOpen + uL[2] * .809 + uL[3] * .342 + uL[6] * 1.316; vec3 s = uL[0] * un(a.x, 1.3) + uL[1] * un(a.y, 1.4) + uL[2] * un(a.z, 1.4) + uL[3] * un(a.w, 1.4) + uL[6] * un(b.z, 1.7);
-  float far = smoothstep(56., 24., length(vP.xz - vec2(-1.25, -7.6))), k = clamp(dot(s, vec3(.333)) / max(dot(one, vec3(.333)), .001), 0., 1.03); k = mix(1., k, far * uShade);
-  o = vec4(srgb(uBg * k) + srgb(uL[4] * un(b.x, 5.) * .16 * far) * .5 + noise(gl_FragCoord.xy) / 255., 1.); }`;
+const gunzip = async r => { if (!r.ok) throw new Error('missing file ' + r.url); return new Uint8Array(await new Response(r.body.pipeThrough(new DecompressionStream('gzip'))).arrayBuffer()); };
 
-/* ---------- the light for every hour ---------- */
-//        hour  exposure  sky colour  weight  suns A B C  sun colour  lamps  rooms  page colour
-const KEYS = [
-  [5.2, 1.2, '#c3c6da', .2, 0, 0, 0, '#ffc9a6', .9, .3, '#2b2b36'],
-  [6.3, 1.1, '#e6e3f0', .42, .42, 0, 0, '#ffc7a0', .3, .3, '#d6cfd8'],
-  [7.4, 1.04, '#f1f3fb', .56, .62, 0, 0, '#ffe2c4', 0, .36, '#efecec'],
-  [10, 1, '#f4f6fd', .56, .4, .27, 0, '#fff5e8', 0, .4, '#f5f5f7'],
-  [12.5, 1, '#f5f7fd', .56, 0, .56, 0, '#fffaf2', 0, .4, '#f5f5f7'],
-  [15.4, 1, '#f4f5fc', .58, 0, .34, .4, '#fff3e2', 0, .4, '#f5f5f6'],
-  [17.4, 1.04, '#eceaf4', .46, 0, 0, .74, '#ffd3ab', .15, .38, '#f4ebe4'],
-  [18.4, 1.1, '#d5d1e6', .34, 0, 0, .3, '#ffbf95', .65, .34, '#b3a6b4'],
-  [19.2, 1.15, '#bfc2da', .24, 0, 0, 0, '#ffbf95', .95, .32, '#45434f'],
-  [20.5, 1.2, '#b9bdd8', .17, 0, 0, 0, '#ffbf95', 1, .32, '#1f1f26'],
-];
-const WARM = col('#ffc489');
-export function lightAt(h) {
-  h = clamp(h, KEYS[0][0], KEYS.at(-1)[0]); let i = 0; while (i < KEYS.length - 2 && h > KEYS[i + 1][0]) i++; const a = KEYS[i], b = KEYS[i + 1], t = clamp((h - a[0]) / (b[0] - a[0])), n = j => lerp(a[j], b[j], t), c = j => col(a[j]).lerp(col(b[j]), t);
-  return { ex: n(1), sky: c(2), skyW: n(3), sun: [n(4), n(5), n(6)], sunC: c(7), lamp: n(8), fill: n(9), bg: c(10) };
-}
+export async function View(canvas, { phone = false, tell = () => { } } = {}) {
+  const gl = new THREE.WebGLRenderer({ canvas, antialias: true, powerPreference: 'high-performance' }); gl.toneMapping = THREE.NoToneMapping; gl.outputColorSpace = THREE.LinearSRGBColorSpace; gl.info.autoReset = false; gl.shadowMap.enabled = false;
+  const scene = new THREE.Scene(), cam = new THREE.PerspectiveCamera(55, 1, .05, 600); cam.rotation.order = 'YXZ';
+  const J = await (await fetch('home/g/house.json')).json(), aniso = Math.min(8, gl.capabilities.getMaxAnisotropy());
+  const ktx = new KTX2Loader().setTranscoderPath('./lib/basis/').detectSupport(gl); if (phone) ktx.setWorkerLimit(2);
 
-async function unpack() {
-  const b = Uint8Array.from(atob(DATA), c => c.charCodeAt(0)); return new Response(new Blob([b]).stream().pipeThrough(new DecompressionStream('gzip'))).arrayBuffer();
-}
+  const px = (r, g, b, a = 255) => { const t = new THREE.DataTexture(new Uint8Array([r, g, b, a]), 1, 1); t.needsUpdate = true; return t; }, white = px(190, 185, 178, 150), flat = px(128, 128, 128, 128), dim = px(140, 138, 134);
+  const cube = () => new THREE.WebGLCubeRenderTarget(phone ? 128 : 256, { type: THREE.HalfFloatType, generateMipmaps: true, minFilter: THREE.LinearMipmapLinearFilter });
+  const envs = [cube(), cube()], S = phone ? 2048 : 4096;
+  const shRT = new THREE.WebGLRenderTarget(S, S, { depthTexture: new THREE.DepthTexture(S, S, THREE.UnsignedIntType) }); shRT.depthTexture.compareFunction = THREE.LessEqualCompare; shRT.depthTexture.minFilter = shRT.depthTexture.magFilter = THREE.LinearFilter;
+  // everything that is the same for every surface lives here once
+  const U = { uMix: { value: 0 }, uExp: { value: 2 ** 3.6 }, uRaw: { value: 0 }, uNight: { value: 0 }, uLg: { value: new THREE.Vector2(...J.lg) }, uSunDir: { value: SUN }, uSunCol: { value: SUNCOL }, uSunOn: { value: 1 }, uSunMat: { value: new THREE.Matrix4() }, uShadow: { value: shRT.depthTexture }, uShTex: { value: 1 / S },
+    uEnvA: { value: envs[0].texture }, uEnvB: { value: envs[1].texture }, uEnvT: { value: 0 }, uEnvLum: { value: .1 }, uShine: { value: 1 }, uLoA: { value: vec(-90, -9, -90) }, uHiA: { value: vec(90, 90, 90) }, uAtA: { value: vec(0, 2, 0) }, uLoB: { value: vec(-90, -9, -90) }, uHiB: { value: vec(90, 90, 90) }, uAtB: { value: vec(0, 2, 0) } };
+  let dirty = true, frames = 0; const touch = () => { dirty = true; };
 
-export async function createView(canvas, step = () => { }) {
-  const gl = new THREE.WebGLRenderer({ canvas, antialias: true, powerPreference: 'high-performance', stencil: false }); gl.outputColorSpace = THREE.LinearSRGBColorSpace; gl.autoClear = false;
-  const scene = new THREE.Scene(), cam = new THREE.PerspectiveCamera(26, 1, .1, 400); scene.matrixWorldAutoUpdate = true;
-  const U = { uL: { value: CH.map(() => new THREE.Vector3()) }, uEx: { value: 1 }, uBuilt: { value: 12 }, uOn: { value: 0 }, uEye: { value: cam.position }, uWarm: { value: new THREE.Vector3(WARM.r, WARM.g, WARM.b) }, uSkyHi: { value: new THREE.Vector3() }, uSkyLo: { value: new THREE.Vector3() }, uBg: { value: new THREE.Vector3() }, uOpen: { value: .438 }, uShade: { value: 1 }, uGlass: { value: .3 }, uRaw: { value: 0 }, uCut: { value: null } };
-
-  /* ---------- light pictures: seven greys per part, packed four to a texture on the graphics card ---------- */
-  const loader = new THREE.TextureLoader(), grab = u => loader.loadAsync(u).then(t => { t.flipY = false; t.generateMipmaps = false; t.minFilter = t.magFilter = THREE.LinearFilter; t.colorSpace = THREE.NoColorSpace; return t; });
-  const flat = new THREE.OrthographicCamera(-1, 1, 1, -1, 0, 1), quad = new THREE.Mesh(new THREE.PlaneGeometry(2, 2)), qs = new THREE.Scene(); quad.frustumCulled = false; qs.add(quad);
-  const packer = new THREE.ShaderMaterial({ glslVersion: THREE.GLSL3, uniforms: { t: { value: [] } }, depthTest: false, depthWrite: false, vertexShader: 'out vec2 v; void main(){ v = uv; gl_Position = vec4(position.xy, 0., 1.); }', fragmentShader: 'in vec2 v; out vec4 o; uniform sampler2D t[4]; void main(){ o = vec4(texture(t[0], v).r, texture(t[1], v).r, texture(t[2], v).r, texture(t[3], v).r); }' }); quad.material = packer;
-  const aniso = Math.min(4, gl.capabilities.getMaxAnisotropy()); let n = 0; const total = 7 * CH.length + 3, tick = () => step(++n / total);
-  const pack = list => { const s = list[0].image.width, rt = new THREE.WebGLRenderTarget(s, s, { depthBuffer: false, generateMipmaps: true, minFilter: THREE.LinearMipmapLinearFilter, magFilter: THREE.LinearFilter, anisotropy: aniso, colorSpace: THREE.NoColorSpace }); packer.uniforms.t.value = [...list, ...Array(4 - list.length).fill(list[0])]; gl.setRenderTarget(rt); gl.render(qs, flat); gl.setRenderTarget(null); list.forEach(t => t.dispose()); return rt.texture; };
-  const maps = {}, lit = async h => { const ts = await Promise.all(CH.map(c => grab(`light/${h}_${c}.webp`).then(t => (tick(), t)))); maps[h] = [pack(ts.slice(0, 4)), pack(ts.slice(4))]; };
-  const [buf, cut] = await Promise.all([unpack().then(b => (tick(), b)), grab('jaali.webp').then(t => { t.generateMipmaps = true; t.minFilter = THREE.LinearMipmapLinearFilter; t.wrapS = t.wrapT = THREE.RepeatWrapping; tick(); return t; }), ...['ground', ...HOMES].map(lit)]); U.uCut.value = cut;
-
-  /* ---------- meshes ---------- */
-  const make = (h, kind, extra = {}) => new THREE.ShaderMaterial({ glslVersion: THREE.GLSL3, vertexShader: VS, fragmentShader: kind === 'glass' ? GLASS : FS, side: THREE.DoubleSide, defines: kind === 'jaali' ? { CUT: 1 } : {}, alphaToCoverage: kind === 'jaali', transparent: kind === 'glass', depthWrite: kind !== 'glass', uniforms: { ...U, uA: { value: maps[h][0] }, uB: { value: maps[h][1] }, uLift: { value: 0 }, uHinge: { value: new THREE.Vector3() }, ...extra } });
-  const meshes = [];
-  for (const id in PARTS) {
-    const [o, nv, ni] = PARTS[id], [h, g] = id.split('/'), G = new THREE.BufferGeometry(); let at = o; const take = (T, k, name, norm = true) => { G.setAttribute(name, new THREE.BufferAttribute(new T(buf, at, nv * k), k, norm)); at += nv * k * T.BYTES_PER_ELEMENT; };
-    take(Int16Array, 4, 'aP'); take(Int8Array, 4, 'aN'); take(Uint8Array, 4, 'aC'); take(Uint16Array, 2, 'aU'); take(Uint8Array, 4, 'aA'); take(Uint8Array, 4, 'aB'); take(Uint8Array, 4, 'aT'); G.setIndex(new THREE.BufferAttribute(new Uint32Array(buf, at, ni), 1)); G.setAttribute('position', G.attributes.aP);
-    const m = new THREE.Mesh(G, make(h, g)); m.frustumCulled = false; m.userData = { h, g, door: DOORS.find(d => d.id === g) }; m.renderOrder = g === 'glass' ? 5 : 0; scene.add(m); meshes.push(m);
+  // ---------- surfaces ----------
+  const tex = {}, pend = [];
+  const load = (name, uniform, first) => { const go = () => (tex[name] ||= ktx.loadAsync(`home/t/${name}.ktx2`).then(t => { t.wrapS = t.wrapT = THREE.RepeatWrapping; t.anisotropy = aniso; if (phone && t.mipmaps.length > 2 && t.image.width > 512) { t.mipmaps.shift(); t.image.width = t.mipmaps[0].width; t.image.height = t.mipmaps[0].height; } t.needsUpdate = true; return t; }).catch(() => null)).then(t => { if (t) { uniform.value = t; touch(); } }); return go; };
+  const lights = {}, matCache = {}; let jaali;
+  const alphaTex = new THREE.TextureLoader().load('home/jaali.webp', touch); alphaTex.wrapS = alphaTex.wrapT = THREE.RepeatWrapping;
+  const raw = (vs, fs, uniforms, defines, o = {}) => new THREE.RawShaderMaterial({ glslVersion: THREE.GLSL3, vertexShader: 'precision highp float;\n' + vs, fragmentShader: fs, uniforms, defines, ...o });
+  function material(i, zone, kind, waits) {   // kind: L light from a picture, V light from the points
+    const key = i + kind + (kind === 'L' ? zone : ''); if (matCache[key]) return matCache[key];
+    const m = J.mats[i]; if (m.glass || m.k.endsWith('-glass')) return matCache[key] = thin(0);
+    const c0 = m.col || [.5, .5, .5], hold = m.t ? px(...c0.map(v => 255 * v ** .4545), 150) : white; if (m.t) hold.colorSpace = THREE.SRGBColorSpace; const u = { ...U, uCol: { value: vec(...c0) }, uRough: { value: m.rough ?? .6 }, uMetal: { value: m.metal || 0 }, uCloth: { value: m.leaf ? .35 : m.cloth || 0 }, uCoat: { value: m.coat || 0 }, uMap: { value: hold }, uNor: { value: flat }, uAlpha: { value: alphaTex } }, d = {};
+    if (kind === 'L') { d.LMAP = 1; u.uDay = lights[zone].day; u.uEve = lights[zone].eve; }
+    if (m.t) { d.MAP = 1; waits.push(load(m.t, u.uMap)); if (m.n) { d.NMAP = 1; waits.push(load(m.t + '_n', u.uNor)); } }
+    if (m.k === 'vstone' && kind === 'V') d.COL = 1; if (m.k === 'jaali') d.CUT = 1;
+    const M = raw(VERT, FRAG, u, d, { side: m.leaf || m.k === 'jaali' || m.cloth || m.k === 'jasmine' ? THREE.DoubleSide : THREE.FrontSide }); M.name = m.k; return matCache[key] = M;
   }
-  const ground = new THREE.Mesh(new THREE.PlaneGeometry(1, 1), new THREE.ShaderMaterial({ glslVersion: THREE.GLSL3, side: THREE.DoubleSide, uniforms: { ...U, uA: { value: maps.ground[0] }, uB: { value: maps.ground[1] } }, vertexShader: 'out vec3 vP; out vec2 vU; void main(){ vec2 q = position.xy * 120.; vP = vec3(q.x, -1.5, q.y - 7.); vU = vec2(position.x + .5, .5 - position.y); gl_Position = projectionMatrix * viewMatrix * vec4(vP, 1.); }', fragmentShader: FLOOR })); ground.frustumCulled = false; ground.renderOrder = -1; scene.add(ground);
+  const thins = {}; const thin = k => thins[k] ||= raw(VERT, THIN, { ...U, uCol: { value: vec(1, 1, 1) }, uKind: { value: k } }, {}, k ? {} : { transparent: true, depthWrite: false, side: THREE.DoubleSide });
 
-  const st = { hour: 9, built: 12, lift: [0, 0, 0, 0], inside: 0, wall: 1, doors: [0, 0, 0], apart: 0 }; let dirty = true;
-  const api = {
-    gl, cam, st, bg: col('#f5f5f7'), draws: 0, touch() { dirty = true; },
-    apply() {
-      const L = lightAt(st.hour), a = st.apart, night = L.lamp, raw = smooth(12, 10.6, st.built), set = (i, c, w) => U.uL.value[i].set(c.r * w, c.g * w, c.b * w), W = col('#ffffff');
-      set(0, L.sky, L.skyW * 1.12 * (1 - a)); L.sun.forEach((w, i) => set(1 + i, L.sunC, w * 1.2 * (1 - a))); set(4, WARM, night * 1.7 * (1 - raw)); set(6, L.sky.clone().lerp(L.sunC, .35), a * lerp(1.12, L.skyW * 1.3, night));
-      const room = W.clone().lerp(L.sunC, .18).lerp(WARM, night * .6); set(5, room, Math.max(lerp(.12, .035, night) * (1 - raw), st.inside * lerp(1.3, .8, night), a * lerp(.5, .55, night)));
-      U.uEx.value = L.ex * lerp(1, 1.04, st.inside); U.uOn.value = Math.max(night * (1 - raw), st.inside * .35); U.uBuilt.value = st.built; U.uRaw.value = raw; api.bg.copy(L.bg); U.uBg.value.set(L.bg.r, L.bg.g, L.bg.b); U.uShade.value = lerp(.95, .65, a) * (1 - .4 * night) * smooth(1, 7, st.built);
-      const hi = L.sky.clone().lerp(W, .5), s = lerp(.95, .16, night); U.uSkyHi.value.set(hi.r * s, hi.g * s, hi.b * s); U.uSkyLo.value.set(L.bg.r * s * .75, L.bg.g * s * .75, L.bg.b * s * .75); U.uGlass.value = lerp(.34, .1, Math.max(night, st.inside));
-      for (const m of meshes) { const u = m.material.uniforms, { h, door } = m.userData, f = h[0] === 'f' && h !== 'front' ? +h[1] : -1; u.uLift.value = f >= 0 ? st.lift[f] : h === 'front' ? (st.wall - 1) * 3.4 : 0; m.visible = !(f >= 0 && st.lift[f] > 60) && !(h === 'front' && st.wall < .02); if (door) u.uHinge.value.set(door.x, door.z, st.doors[+door.id[2]] * 1.45 * door.dir || 0); }
-      dirty = true;
-    },
-    size(w, h) { gl.setPixelRatio(Math.min(devicePixelRatio || 1, 2)); gl.setSize(w, h, false); cam.aspect = w / h; dirty = true; },
-    render() { if (!dirty) return false; dirty = false; cam.updateProjectionMatrix(); cam.updateMatrixWorld(); const q = api.bg.getRGB({}, THREE.SRGBColorSpace); gl.setClearColor(new THREE.Color(q.r, q.g, q.b), 1); gl.clear(); gl.render(scene, cam); api.draws++; return true; },
-  };
-  api.apply(); return api;
+  // ---------- unpacking ----------
+  const col16 = (b, o, n, out, st, k) => { let v = 0; for (let i = 0, p = k; i < n; i++, p += st) { v = v + (b[o + i] | b[o + n + i] << 8) & 65535; out[p] = v; } return o + 2 * n; };
+  const col8 = (b, o, n, out, st, k) => { let v = 0; for (let i = 0, p = k; i < n; i++, p += st) { v = v + b[o + i] & 255; out[p] = v; } return o + n; };
+  function shape(b, d, lm) {
+    const n = d.n, P = new Uint16Array(n * 4), N = new Int8Array(n * 4), Q = new Uint16Array(n * 2), UV = new Float32Array(n * 2), g = new THREE.BufferGeometry(), nb = new Uint8Array(N.buffer); let o = d.o;
+    for (let k = 0; k < 3; k++) o = col16(b, o, n, P, 4, k); for (let k = 0; k < 3; k++) o = col8(b, o, n, nb, 4, k); for (let k = 0; k < 2; k++) o = col16(b, o, n, Q, 2, k); for (let i = 0; i < n * 2; i++) UV[i] = Q[i] * d.us + d.ulo[i & 1];
+    g.setAttribute('position', new THREE.BufferAttribute(P, 4)); g.setAttribute('normal', new THREE.BufferAttribute(N, 4, true)); g.setAttribute('uv', new THREE.BufferAttribute(UV, 2));
+    if (lm) { const L = new Uint16Array(n * 2); for (let k = 0; k < 2; k++) o = col16(b, o, n, L, 2, k); g.setAttribute('lm', new THREE.BufferAttribute(L, 2, true)); }
+    if (d.col) { const C = new Uint8Array(n * 4); for (let k = 0; k < 3; k++) o = col8(b, o, n, C, 4, k); g.setAttribute('col', new THREE.BufferAttribute(C, 4, true)); }
+    const c = d.c, I = n > 65535 ? new Uint32Array(c) : new Uint16Array(c); let v = 0; for (let i = 0; i < c; i++) { const z = b[d.i + i] | b[d.i + c + i] << 8 | b[d.i + 2 * c + i] << 16; v += (z >>> 1) ^ -(z & 1); I[i] = v; } g.setIndex(new THREE.BufferAttribute(I, 1));
+    let hi = [0, 0, 0]; for (let i = 0; i < n * 4; i++) if ((i & 3) < 3 && P[i] > hi[i & 3]) hi[i & 3] = P[i]; g.boundingSphere = new THREE.Sphere(vec(hi[0] / 2, hi[1] / 2, hi[2] / 2), d.r / d.s); return g;
+  }
+  const lib = {}, zones = {}, all = [], sunCast = new THREE.Scene();
+  const place = (d, M) => { const m = new THREE.Matrix4().makeScale(d.s, d.s, d.s).setPosition(...d.lo); return M ? m.premultiply(M) : m; };
+  function put(g, mat, m4, zone, id) { const o = new THREE.Mesh(g, mat); o.matrixAutoUpdate = false; o.matrix.copy(m4); o.matrixWorld.copy(m4); o.matrixWorldAutoUpdate = false; o.userData = { zone, id }; zones[zone].add(o); all.push(o); return o; }
+  async function lightPic(z, k, u) { const t = await new THREE.TextureLoader().loadAsync(`home/g/${z}_${k}.webp`); t.colorSpace = THREE.NoColorSpace; t.flipY = false; t.generateMipmaps = false; t.minFilter = THREE.LinearFilter; u.value = t; touch(); }
+  // Shapes, light and the main surfaces come first, so you can walk in. Photographs on furniture and the evening light follow.
+  const eves = [], later = [], MAIN = new Set(['floor', 'wall', 'ceil', 'trim', 'door', 'curtain', 'linen']), main = d => MAIN.has(J.mats[d.m].k);
+  const step = (p, on) => p.then(v => (on(), v)), go = w => Promise.all(w.map(f => typeof f === 'function' ? f() : f));
+  // The bare walls and slabs of a floor. All floors are needed at once, or the sun falls in where the next floor should be.
+  async function shell(z, on = () => { }) {
+    const t = J.zones[z], waits = [], slow = []; lights[z] = { day: { value: dim }, eve: { value: dim } }; const pic = step(lightPic(z, 'day', lights[z].day), on), b = await step(fetch(`home/g/${z}_shell.bin`).then(gunzip), on);
+    const G = zones[z] = new THREE.Group(); G.matrixWorldAutoUpdate = false; scene.add(G); t.L.forEach((d, i) => put(shape(b, d, true), material(d.m, z, 'L', main(d) ? waits : slow), place(d), z, i));
+    eves.push(() => lightPic(z, 'eve', lights[z].eve)); later.push(() => go(slow)); shadowOld = true; await Promise.all([pic, go(waits)]);
+  }
+  // Everything that stands on that floor
+  const libs = {}; async function zone(z, on = () => { }) {   // a chair on one floor can be the same chair as on another, so wait for the floor that brings it
+    let known; libs[z] ||= new Promise(r => { known = r; });
+    const t = J.zones[z], waits = [], slow = [], [b, ld] = await Promise.all([step(fetch(`home/g/${z}.bin`).then(gunzip), on), step(fetch(`home/g/${z}_day.bin`).then(gunzip), on)]);
+    let id = t.L.length, at = 0; const N = ld.length / 3, eve = [], run = [[0, 0, 0], [0, 0, 0]];
+    for (const n in J.lib) if (J.lib[n].z === z) { const d = J.lib[n]; lib[n] = { d, g: shape(b, d) }; } known?.(); await Promise.all([...new Set(t.S.map(([n]) => J.lib[n].z))].map(q => libs[q] ||= Promise.resolve()));
+    const fill = (src, r, a, n, from) => { for (let k = 0; k < 3; k++) { let v = run[r][k]; for (let i = 0, p = k; i < n; i++, p += 4) { v = v + src[k * N + from + i] & 255; a[p] = v; } run[r][k] = v; } };
+    const lit = (g, n) => { const a = new Uint8Array(n * 4), e = new THREE.BufferAttribute(new Uint8Array(n * 4), 4, true); fill(ld, 0, a, n, at); g.setAttribute('ld', new THREE.BufferAttribute(a, 4, true)); g.setAttribute('le', e); eve.push([e, n, at]); at += n; return g; };
+    for (const d of t.V) {
+      const g = lit(shape(b, d), d.n), m = material(d.m, z, 'V', main(d) ? waits : slow); if (!d.g) { put(g, m, place(d), z, id++); continue; }
+      for (const [from, n, x, y, w, r] of d.g) { const h = new THREE.BufferGeometry(); for (const k in g.attributes) h.setAttribute(k, g.attributes[k]); h.setIndex(g.index); h.setDrawRange(from * 3, n * 3); h.boundingSphere = new THREE.Sphere(vec((x - d.lo[0]) / d.s, (y - d.lo[1]) / d.s, (w - d.lo[2]) / d.s), r / d.s); put(h, m, place(d), z, id++); }   // one piece per room
+    }
+    for (const [n, Ms] of t.S) { const { d, g } = lib[n]; for (const a of Ms) { const h = new THREE.BufferGeometry(); for (const k of ['position', 'normal', 'uv']) h.setAttribute(k, g.attributes[k]); h.setIndex(g.index); h.boundingSphere = g.boundingSphere; const M = new THREE.Matrix4().set(a[0], a[3], a[6], a[9], a[1], a[4], a[7], a[10], a[2], a[5], a[8], a[11], 0, 0, 0, 1); put(lit(h, d.n), material(d.m, z, 'V', slow), place(d, M), z, id++).userData.scan = 1; } }
+    for (const d of t.N) { const o = put(shape(b, d), thin(d.k === 'bulb' ? 1 : 0), place(d), z, id++); o.renderOrder = d.k === 'glass' ? 5 : 0; }
+    eves.push(() => fetch(`home/g/${z}_eve.bin`).then(gunzip).then(le => { for (const [e, n, from] of eve) { fill(le, 1, e.array, n, from); e.needsUpdate = true; } }));
+    shadowOld = true; if (seen) keyAll(); nowCell = null; touch(); await go(waits); touch(); later.push(() => go(slow)); if (open) await rest();
+  }
+  let open = false, busy = Promise.resolve(); const rest = () => { open = true; return busy = busy.then(async () => { while (eves.length) await eves.shift()(); while (later.length) await later.shift()(); envOld = true; touch(); }); };
+
+  // ---------- sky ----------
+  const skyU = { ...U, uSkyD: { value: dim }, uSkyE: { value: dim } };
+  const sky = new THREE.Mesh(new THREE.SphereGeometry(400, 48, 24), raw(`in vec3 position; uniform mat4 viewMatrix, projectionMatrix; out vec3 d; void main(){ d = position; vec4 p = projectionMatrix * vec4(mat3(viewMatrix) * position, 1.); gl_Position = p.xyww; }`,
+    `precision highp float; in vec3 d; out vec4 outC; uniform sampler2D uSkyD, uSkyE; ${COMMON} void main(){ vec3 r = normalize(d); vec2 uv = vec2(atan(r.z, r.x) / 6.2831853 + .5, .5 - asin(r.y) / 3.14159265); vec3 a = dec(textureLod(uSkyD, uv, 0.).rgb), b = dec(textureLod(uSkyE, uv, 0.).rgb); outC = show(mix(a, b, uMix), 1.); }`, skyU, {}, { side: THREE.BackSide, depthWrite: false })); sky.frustumCulled = false; sky.renderOrder = 4; scene.add(sky);
+  const skyPic = async (k, u) => { const t = await new THREE.TextureLoader().loadAsync(`home/sky_${k}.webp`); t.colorSpace = THREE.NoColorSpace; t.flipY = false; t.generateMipmaps = false; t.minFilter = THREE.LinearFilter; t.wrapS = THREE.RepeatWrapping; u.value = t; touch(); };
+
+  // ---------- trees: photographs of the real 3D trees, always turned to you, and to the sun when they cast shade ----------
+  const trees = new THREE.Group(), treeShade = new THREE.Group(); scene.add(trees);
+  async function plantTrees() {
+    const T = await (await fetch('home/trees.json')).json();
+    for (const s of T.pictures) { const get = k => new THREE.TextureLoader().loadAsync(`home/${s.name}_${k}.webp`).then(t => { t.colorSpace = THREE.NoColorSpace; t.anisotropy = 4; return t; }), [d, e] = await Promise.all([get('day'), get('eve')]);
+      s.mat = raw(FLATVERT, `precision highp float; in vec2 vUv; out vec4 outC; uniform sampler2D uD, uE; ${COMMON} void main(){ vec4 a = texture(uD, vUv), b = texture(uE, vUv); if(a.a < .4) discard; vec4 c = show(mix(dec(a.rgb), dec(b.rgb), uMix), 1.); outC = vec4(c.rgb, 1.); }`, { ...U, uD: { value: d }, uE: { value: e } }, {}, { side: THREE.DoubleSide });
+      s.shade = raw(FLATVERT, `precision highp float; in vec2 vUv; out vec4 outC; uniform sampler2D uD; void main(){ if(texture(uD, vUv).a < .5) discard; outC = vec4(1.); }`, { uD: { value: d } }, {}, { side: THREE.DoubleSide }); }
+    const sun = Math.atan2(SUN.x, SUN.z);
+    for (const [k, x, y, z, w, h, flip] of T.at) { const s = T.pictures[k], g = new THREE.PlaneGeometry(w, h).translate(0, h / 2, 0), a = new THREE.Mesh(g, s.mat); a.position.set(x, y, z); a.scale.x = flip ? -1 : 1; trees.add(a); const b = new THREE.Mesh(g, s.shade); b.position.copy(a.position); b.rotation.y = sun; treeShade.add(b); }
+    shadowOld = true; touch();
+  }
+  const faceTrees = p => { for (const t of trees.children) t.rotation.y = Math.atan2(p.x - t.position.x, p.z - t.position.z); };
+
+  // ---------- the sun's shadows: the house never moves, so they are drawn once ----------
+  let shadowOld = true; const sc = new THREE.OrthographicCamera(-22, 22, 20, -20, 1, 120); sc.position.copy(SUN).multiplyScalar(60).add(vec(0, 4, -9)); sc.lookAt(0, 4, -9); sc.updateMatrixWorld();
+  const shMat = raw(`in vec3 position; uniform mat4 modelMatrix, viewMatrix, projectionMatrix; void main(){ gl_Position = projectionMatrix * viewMatrix * modelMatrix * vec4(position, 1.); }`, `precision mediump float; out vec4 c; void main(){ c = vec4(1.); }`, {}, {}, { side: THREE.DoubleSide, polygonOffset: true, polygonOffsetFactor: 1.5, polygonOffsetUnits: 4 });
+  const shCut = raw(FLATVERT, `precision mediump float; in vec2 vUv; uniform sampler2D uAlpha; out vec4 c; void main(){ if(texture(uAlpha, vUv).r < .45) discard; c = vec4(1.); }`, { uAlpha: { value: alphaTex } }, {}, { side: THREE.DoubleSide });
+  function shadows() {
+    shadowOld = false; const was = all.map(o => [o.material, o.visible, o.frustumCulled]); for (const o of all) { const n = o.material.name; o.visible = !o.material.transparent && n !== 'curtain'; o.material = n === 'jaali' ? shCut : shMat; }
+    const S2 = new THREE.Scene(), vis = Object.values(zones).map(z => [z, z.visible]); for (const [z] of vis) { z.visible = true; S2.add(z); } S2.add(treeShade); gl.setRenderTarget(shRT); gl.setClearColor(0xffffff, 1); gl.clear(); gl.render(S2, sc); gl.setRenderTarget(null); for (const [z, v] of vis) { scene.add(z); z.visible = v; } all.forEach((o, i) => { [o.material, o.visible] = was[i]; });
+    U.uSunMat.value.multiplyMatrices(sc.projectionMatrix, sc.matrixWorldInverse); envOld = true;
+  }
+
+  // ---------- shine: a round picture of the room you are in ----------
+  let envOld = true, room = null, ei = 0, fadeT = 0, lastFade = 0; const cc = new THREE.CubeCamera(.1, 500, envs[0]); cc.matrixAutoUpdate = true;
+  function shine(r, instant) {
+    if (shadowOld) shadows();
+    const i = instant ? ei : 1 - ei, K = i ? 'B' : 'A'; const keep = [U.uEnvA.value, U.uEnvB.value]; cc.renderTarget = envs[i]; cc.position.copy(r.at); U.uRaw.value = 1; U.uEnvA.value = U.uEnvB.value = blank; const vis = showFor(null, r.at); faceTrees(r.at); cc.update(gl, scene); vis(); U.uRaw.value = 0; [U.uEnvA.value, U.uEnvB.value] = keep;
+    U['uLo' + K].value.copy(r.lo); U['uHi' + K].value.copy(r.hi); U['uAt' + K].value.copy(r.at); ei = i; if (instant) U.uEnvT.value = i; envOld = false; room = r; U.uEnvLum.value = r.lum ?? .12;
+  }
+  const blank = new THREE.WebGLCubeRenderTarget(1).texture;
+  // which things can be seen from where, worked out before (seen.json); without it, everything is drawn
+  let seen = null, cellOf = null; const keyAll = () => { }, useSeen = (s, f) => { seen = s; cellOf = f; nowCell = null; };
+  let nowCell = null; function showFor(cell, p) { const was = nowCell; setCell(cell ?? (cellOf ? cellOf(p) : null)); return () => setCell(was); }
+  function setCell(c) { if (c === nowCell) return; nowCell = c; const s = seen && c != null ? seen[c] : null; for (const z in zones) { const have = s && s[z]; if (!s) { for (const o of zones[z].children) o.visible = true; continue; } const set = new Set(have || []); for (const o of zones[z].children) o.visible = set.has(o.userData.id); } }
+
+  // ---------- drawing ----------
+  let W = 0, H = 0; const size = () => { const r = canvas.getBoundingClientRect(), w = Math.max(1, r.width), h = Math.max(1, r.height); if (w === W && h === H) return; W = w; H = h; const most = phone ? 1.9e6 : 5.2e6, d = Math.min(devicePixelRatio || 1, 2, Math.sqrt(most / (w * h))); gl.setPixelRatio(d); gl.setSize(w, h, false); cam.aspect = w / h; touch(); }; new ResizeObserver(size).observe(canvas); size();
+  function lens(mm = 22) { const wide = 2 * Math.atan(18 / mm), a = cam.aspect; let v = 2 * Math.atan(Math.tan(wide / 2) / Math.max(a, 1.15)); if (a < 1.15) v = Math.min(74 * rad, 2 * Math.atan(Math.tan(wide / 2) / 1.15 * (a < .8 ? 1.12 : 1))); cam.fov = v / rad; cam.updateProjectionMatrix(); }
+  lens();
+  function draw(now = performance.now()) {
+    if (U.uEnvT.value !== ei) { const d = Math.min(.15, (now - lastFade) / 1000 || .016) * 2.2; U.uEnvT.value = ei ? Math.min(1, U.uEnvT.value + d) : Math.max(0, U.uEnvT.value - d); dirty = true; } lastFade = now;
+    if (!dirty) return false; dirty = false; if (shadowOld) shadows(); if (envOld && room) shine(room, true); if (cellOf) setCell(cellOf(cam.position)); faceTrees(cam.position); gl.info.reset(); gl.render(scene, cam); frames++; return true;
+  }
+  // what is under the finger: draws one pixel that holds the place instead of the colour
+  const pickRT = new THREE.WebGLRenderTarget(1, 1, { type: THREE.FloatType }), pickMat = raw(`in vec3 position; uniform mat4 modelMatrix, viewMatrix, projectionMatrix; out vec3 p; void main(){ vec4 w = modelMatrix * vec4(position, 1.); p = w.xyz; gl_Position = projectionMatrix * viewMatrix * w; }`, `precision highp float; in vec3 p; out vec4 c; void main(){ c = vec4(p, 1.); }`, {}, {}, { side: THREE.DoubleSide }), four = new Float32Array(4);
+  function pick(x, y) { const hid = []; for (const o of all) if (o.visible && o.material.transparent) { o.visible = false; hid.push(o); } sky.visible = trees.visible = false; cam.setViewOffset(W, H, x, y, 1, 1); scene.overrideMaterial = pickMat; gl.setRenderTarget(pickRT); gl.setClearColor(0, 0); gl.clear(); gl.render(scene, cam); gl.readRenderTargetPixels(pickRT, 0, 0, 1, 1, four); gl.setRenderTarget(null); scene.overrideMaterial = null; cam.clearViewOffset(); sky.visible = trees.visible = true; hid.forEach(o => o.visible = true); return four[3] ? vec(four[0], four[1], four[2]) : null; }
+
+  return { shell, gl, scene, cam, J, U, all, zones, zone, rest, skyPic: () => skyPic('day', skyU.uSkyD), skyEve: () => skyPic('eve', skyU.uSkyE), plantTrees, touch, draw, pick, lens, shine: (r, now) => { if (r !== room) { shine(r, now || !room); touch(); } }, relight: () => { envOld = true; touch(); }, useSeen, get frames() { return frames; }, get size() { return [W, H]; }, setCell,
+    time(t) { U.uMix.value = t; U.uNight.value = t; U.uSunOn.value = Math.max(0, 1 - t * 2.5); touch(); }, expose(ev) { U.uExp.value = 2 ** ev; touch(); } };
 }
