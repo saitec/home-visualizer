@@ -43,7 +43,7 @@ If `toktx` isn't in your path, set `KTX` to its folder. `SPP=8` makes a quick, g
 | Lamps, sun, sky | `src/scene.py` |
 | Where the pictures are taken from | `src/cams.py` |
 
-`python src/snap.py day test 960 600 64 court` renders one picture in Blender. That's the truth the website is measured against.
+`python src/snap.py day test 960 600 64 court` renders one picture in Blender. That's the truth the website is measured against. The big stills in `docs/stills` are the same command at `2560 1440 40`, about 12 minutes each.
 
 ## Good to know
 

@@ -28,7 +28,7 @@ const MB = 1048576, HEAVIEST = 8, FIRST = 13, WHOLE = 95, only = process.argv.sl
   });
   await check('nothing personal', async () => {
     const root = path.join(DIST, '../../..'), skip = /node_modules|\.git[\\/]|[\\/]dist[\\/]|house-data|button-sounds|package-lock/, bad = [];
-    for (const f of fs.readdirSync(root, { recursive: true })) { if (skip.test(f) || !/\.(md|js|cjs|mjs|py|html|css|json|yml)$/.test(f)) continue; const t = fs.readFileSync(path.join(root, f), 'utf8'); if (/[\w.]+@(gmail|yahoo|outlook|hotmail)\.\w+/i.test(t) || /(\+91|\b0)[ -]?[6-9]\d{4}[ -]?\d{5}\b/.test(t)) bad.push(f); }
+    for (const f of fs.readdirSync(root, { recursive: true })) { if (skip.test(f) || !/\.(md|js|cjs|mjs|py|html|css|json|yml)$/.test(f)) continue; const t = fs.readFileSync(path.join(root, f), 'utf8'); if (/[\w.]+@(gmail|yahoo|outlook|hotmail)\.\w+/i.test(t) || /(\+91[ -]?|(?<![\w.,-])0?)[6-9]\d{4}[ -]?\d{5}(?![\w.])/.test(t)) bad.push(f); }
     must(!bad.length, 'an email or phone number is in ' + bad);
   });
   await check('first room comes quickly', using({ q: '' }, async p => { const mb = p.bytes / MB; must(mb < FIRST, `${mb.toFixed(1)} MB before you can walk, the limit is ${FIRST}`); return mb.toFixed(1) + ' MB before you can walk'; }));

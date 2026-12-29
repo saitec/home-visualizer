@@ -37,7 +37,11 @@ And the buttons:
 | **Pooja** | **The front, in the evening** |
 | ![The carved teak pooja](docs/shots/pooja.jpg) | ![The front of the house at dusk](docs/shots/front-evening.jpg) |
 
-Every picture is in the [tour](docs/tour.md).
+Those four are straight from the page. The same house, drawn slowly in Blender, looks like this. It's what the page is measured against:
+
+![The courtyard, drawn in Blender](docs/stills/courtyard.jpg)
+
+There are six of these, 2560 pixels wide, good for printing. Every picture is in the [tour](docs/tour.md).
 
 There's a second, simpler page too: [see it being built, step by step](https://saitec.github.io/home-visualizer/build/), from empty land to the lamp at the door.
 

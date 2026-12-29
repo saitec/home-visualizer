@@ -1,10 +1,24 @@
 # The tour
 
-Every picture comes from the real site, taken by `npm run shots`. The films come from `npm run clips`.
+The pictures come from the real site, taken by `npm run shots`. The films come from `npm run clips`. The six big stills are drawn slowly in Blender, 2560 pixels wide.
 
 **[Watch the film](film.mp4)**, 53 seconds, from the plan to the front of the house at dusk.
 
 ![Walking from the foyer to the dining table](walk.gif)
+
+## The big stills
+
+![The courtyard in the morning](stills/courtyard.jpg)
+
+![The kitchen](stills/kitchen.jpg)
+
+![The pooja](stills/pooja.jpg)
+
+![The drawing hall](stills/drawing-hall.jpg)
+
+![Dinner time](stills/dining-evening.jpg)
+
+![The front at dusk](stills/front-evening.jpg)
 
 ## Ground floor
 
