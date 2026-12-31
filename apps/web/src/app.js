@@ -21,7 +21,7 @@ try { await Promise.all([...['f0', 'out', 'f1', 'f2', 'f3'].map(z => V.shell(z, 
 
 // ---------- where you are ----------
 const rooms = home.rooms.map(r => ({ ...r, lo: new Vector3(r.b[0], r.y[0], r.b[2]), hi: new Vector3(r.b[1], r.y[1], r.b[3]), at: new Vector3((r.b[0] + r.b[1]) / 2, r.y[0] + 1.5, (r.b[2] + r.b[3]) / 2) }));
-const garden = rooms.at(-1); garden.at.set(-6.5, 3, 9); garden.exp = [-.15, 1.15]; rooms.at(-2).exp = [-.45, 1.2]; rooms.at(-2).at.set(5, 13, -8); for (const r of rooms) { r.exp ||= [3.5, 1.85]; if (r.n === 'Courtyard') { r.exp = [3.4, 1.8]; r.at.set(-1.2, 1.9, -9.8); } if (r.n === 'Sit-out') r.exp = [3.8, 1.8]; if (r.n === 'Foyer') r.exp = [4.1, 2.1]; if (r.n === 'Pooja') r.at.set(-5.4, 1.9, -5.2); if (/Bath/.test(r.n)) r.exp = [4, 2.2]; const by = { Office: 2.7, 'Long table': 3.05, 'Back bedroom': 3, Pooja: 3.1, Dining: 3.1, Gallery: r.f === 2 ? 2.4 : 2.9 }[r.n]; if (by) r.exp[0] = by; }
+const garden = rooms.at(-1); garden.at.set(-6.5, 3, 9); garden.exp = [-.15, 1.15]; rooms.at(-2).exp = [-.45, 1.2]; rooms.at(-2).at.set(5, 13, -8); for (const r of rooms) { r.exp ||= [3.5, 1.85]; if (r.n === 'Courtyard') { r.exp = [3.4, 1.8]; r.at.set(-1.2, 1.9, -9.8); } if (r.n === 'Sit-out') r.exp = [2.9, 1.8]; if (r.n === 'Foyer') r.exp = [4.1, 2.1]; if (r.n === 'Pooja') r.at.set(-5.4, 1.9, -5.2); if (/Bath/.test(r.n)) r.exp = [4, 2.2]; const by = { Office: 2.7, 'Long table': 3.05, 'Back bedroom': 3, Pooja: 3.1, Living: 3.8, Dining: 3.1, Gallery: r.f === 2 ? 2.4 : 2.9 }[r.n]; if (by) r.exp[0] = by; }
 const roomAt = p => rooms.find((r, i) => i < rooms.length - 1 && p.x >= r.b[0] && p.x <= r.b[1] && p.z >= r.b[2] && p.z <= r.b[3] && p.y > r.y[0] - .1 && p.y < (r.n === 'Courtyard' ? 4.1 : r.y[1] + .2)) || garden;
 if (!window.__noseen) fetch('home/g/seen.json').then(r => r.ok ? r.json() : null).then(s => s && V.useSeen(s, p => st.film?.plan ? null : rooms.indexOf(roomAt(p)))).catch(() => { });   // what each room can see; without it everything is drawn
 const st = { p: new Vector3(), yaw: 0, pitch: 0, wy: 0, wp: 0, vx: 0, vz: 0, y: 0, path: null, room: null, exp: 3.5, t: 0, tt: 0, film: null, ready: false };
@@ -78,7 +78,8 @@ export const SHOTS = [   // each shot: seconds, and how the camera moves in it. 
   { s: 4.6, a: [-4.0, 2.0, -12.9, -8, 1.8, -8.6], b: [-4.6, 1.95, -12.0, -8.2, 1.6, -8.4] },
   { s: 4.6, a: [-4.3, 1.95, -11.4, -7.6, 1.6, -16.5], b: [-5.3, 1.9, -12.0, -7.4, 1.5, -17] },
   { s: 4.4, a: [-4.9, 2.05, -18.9, -7.8, 1.7, -22], b: [-5.4, 2.0, -18.6, -8.1, 1.6, -21.5] },
-  { s: 5.0, a: [-7.9, 2.0, -3.4, -4.9, 1.75, -4.3], b: [-7.0, 1.95, -3.7, -4.7, 1.75, -4.3] },
+  { s: 5.0, a: [-4.7, 2.0, -2.7, -8.7, 1.75, -4.8], b: [-5.7, 1.95, -3.2, -8.8, 1.75, -4.6] },
+  { s: 4.6, a: [2.75, 2.0, -9.2, 8, 1.75, -6.9], b: [3.4, 1.95, -8.9, 8.2, 1.7, -6.9] },
   { s: 4.8, a: [2.6, 6.0, -15.6, -2.4, 4.4, -10.8], b: [2.6, 5.9, -13.4, -2.9, 4.5, -11.6] },
   { s: 4.4, a: [.9, 5.75, -7.3, -1.8, 5.4, -1.5], b: [-.2, 5.7, -6.8, -1.5, 5.4, -1.5] },
   { s: 4.4, a: [4.3, 9.4, -17.4, 8.0, 8.9, -21], b: [4.6, 9.35, -18.2, 8.2, 8.9, -20.8], t: .0 },
@@ -92,7 +93,7 @@ let shot = -1; function filmPose(t) {
   if (f.light !== st.t) { st.t = f.light; st.exp = goal(st.film.room); V.time(ease(st.t)); if (f.light === 1) V.relight(); } $('#cut').style.opacity = f.veil; $('#cut').style.transition = 'none'; V.touch();
 }
 const topOff = off => { V.U.uShine.value = off ? .06 : 1; V.relight();   // from above there's no room to mirror
-  for (const o of V.all) if (o.userData.zone === 'f0' && /^(ceil|soffit|bulb)$/.test(o.material.name || '')) o.layers.set(off ? 5 : 0); };
+  for (const o of V.all) if (o.userData.zone === 'f0' && /^(ceil\w*|soffit|bulb)$/.test(o.material.name || '')) o.layers.set(off ? 5 : 0); };
 function filmStep(dt) { st.film.t += dt; $('#line i').style.scale = `${st.film.t / FILM} 1`; if (st.film.t >= FILM) return stopFilm(true); filmPose(st.film.t); }
 async function startFilm() { closeAll(); hint(false); await Promise.all([need(2), dusk]); st.film = { t: 0 }; st.path = null; shot = -1; st.tt = 0; body.classList.add('film'); }
 function stopFilm(end) { if (!st.film) return; const p = V.cam.position.clone(), yaw = V.cam.rotation.y, night = st.t > .5; st.film = null; body.classList.remove('film'); $('#cut').style.opacity = ''; $('#cut').style.transition = ''; for (const q in V.zones) V.zones[q].visible = true; topOff(false); st.tt = night ? 1 : 0; setNight(night, true);

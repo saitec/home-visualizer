@@ -14,7 +14,7 @@ def one(name,d,r,n,size,nsize,rch=0):
     if n: b=Image.open(n).convert('RGB'); s=min(nsize,max(b.size)); b.resize((s,s),Image.LANCZOS).save(TMP+name+'_n.png',compress_level=1); ktx(TMP+name+'_n.png',OUT+name+'_n.ktx2',False,True)
 jobs=[]
 S=json.load(open(R+'tex/spec.json'))
-BIG={'floor':2048,'door':1024,'walnut':1024,'teak':1024,'ashlar':1024,'wall':512,'ceil':512,'linen':512,'linenw':512,'boucle':512,'curtain':512,'leather':512}
+BIG={**{k:512 for k in('charcoal','panelcream','mustard','nichegold','blind','ceilcork','greenflute','navyflute','fluted','ceillouvre','greyflute','frosted','textured','rattan','greenlam','navy','creamlam','greywall','greyhide','rusthide','taupe','drape','bluelinen','dark_cloth','ceilflat','ceildark','oakframe','mo_red','mo_green','mo_gold','mo_blue','mo_black','mo_cream','mo_lotus','ceilgold','ceilred','ceilgreen','ab_dark','ab_pale','ab_ink','ruggrey','redgranite')},'floor':2048,'door':1024,'walnut':1024,'teak':1024,'ashlar':1024,'wall':512,'ceil':512,'linen':512,'linenw':512,'boucle':512,'curtain':512,'leather':512}
 if 'house' in sys.argv or len(sys.argv)<2:
     for m,s in S.items():
         if s.get('tex'): p=f'{R}tex/{m}_'; jobs.append((m,p+'d.jpg',p+'r.jpg',p+'n.jpg' if s.get('nor') else None,BIG.get(m,1024),1024 if m in('wall','ceil','ext') else 512 if m!='floor' else 1024))

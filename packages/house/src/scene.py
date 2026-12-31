@@ -15,7 +15,7 @@ def light(kind):
     for i,L in enumerate(LAMPS):
         k=1 if not day else L.get('day',0)
         if not k: continue
-        l=bpy.data.lights.new('l','SPOT' if L['k']=='spot' else 'POINT'); l.energy=L['w']; l.color=(1,.71,.42); l.shadow_soft_size=L['size']; 
+        l=bpy.data.lights.new('l','SPOT' if L['k']=='spot' else 'POINT'); l.energy=L['w']*k; l.color=(1,.71,.42); l.shadow_soft_size=L['size']; 
         if L['k']=='spot': l.spot_size=math.radians(L['cone']); l.spot_blend=.7
         o=bpy.data.objects.new('l',l); o.location=FLIP@Vector(L['p']); o.rotation_euler=(-(FLIP.to_3x3()@Vector(L['to']))).to_track_quat('Z','Y').to_euler(); bpy.context.scene.collection.objects.link(o)
     m=bpy.data.materials.get('bulb'); 

@@ -37,7 +37,8 @@ If `toktx` isn't in your path, set `KTX` to its folder. `SPP=8` makes a quick, g
 | --- | --- |
 | A wall, window or door | `plan.json`. `a` and `b` are where it starts and ends, `c` is where it stands |
 | A colour or a surface | `src/mktex.py`, one line each |
-| Where the furniture is | `src/furnish.py`, one block per room, kitchen and pooja too |
+| A ground floor room, from its panels to its ceiling | `src/ground.py`, one block per room, in feet where the drawings are |
+| The courtyard, the rooms upstairs and the garden | `src/furnish.py`, one block per room |
 | Something drawn for this house, like a bed, a door or a lamp | `src/pieces.py` |
 | The front, the arch, the stairs, the railings | `src/shell.py` |
 | Lamps, sun, sky | `src/scene.py` |

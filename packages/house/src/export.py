@@ -20,7 +20,7 @@ def pack(B,V,I,lm=False,col=False):
     r=lambda x:[round(float(v),6) for v in x]
     return dict(o=o,n=len(V),i=oi,c=len(i),lo=r(lo),s=float('%.7g'%sc),ulo=r(ulo),us=float('%.7g'%us),r=round(float(np.linalg.norm(P-(P.min(0)+P.max(0))/2,axis=1).max()),3))
 def enc(a): return np.round((np.log2(np.maximum(a,2**LG[0]))-LG[0])/(LG[1]-LG[0])*255).clip(0,255).astype(np.uint8)
-SOFT={'linen','linenw','boucle','rust','ochre','green','curtain','wall','ceil','ext','trim','accent','tan'}
+SOFT={'linen','linenw','boucle','rust','ochre','green','curtain','drape','taupe','bluelinen','dark_cloth','greyhide','rusthide','wall','ceil','ext','trim','accent','tan'}
 def tidy(c,ok):   # cleans the grain, one patch of wall at a time, so a bright patch never lends its light to the dark one stored next to it
     from scipy import ndimage as nd; import oidn_rgb
     lab,n=nd.label(nd.binary_closing(ok,np.array([[0,1,0],[1,1,1],[0,1,0]])),np.ones((3,3))); near,i=nd.distance_transform_edt(~ok,return_distances=True,return_indices=True); own=lab[i[0],i[1]]; own[near>5]=0

@@ -2,7 +2,7 @@
 
 The pictures come from the real site, taken by `npm run shots`. The films come from `npm run clips`. The six big stills are drawn slowly in Blender, 2560 pixels wide.
 
-**[Watch the film](film.mp4)**, 53 seconds, from the plan to the front of the house at dusk.
+**[Watch the film](film.mp4)**, 58 seconds, from the plan to the front of the house at dusk.
 
 ![Walking from the foyer to the dining table](walk.gif)
 
@@ -22,7 +22,7 @@ The pictures come from the real site, taken by `npm run shots`. The films come f
 
 ## Ground floor
 
-<img src="shots/court.jpg" width="400" alt="Courtyard"> <img src="shots/foyer.jpg" width="400" alt="Foyer"> <img src="shots/hall.jpg" width="400" alt="Drawing hall"> <img src="shots/pooja.jpg" width="400" alt="Pooja"> <img src="shots/living.jpg" width="400" alt="Living"> <img src="shots/dining.jpg" width="400" alt="Dining"> <img src="shots/kitchen.jpg" width="400" alt="Kitchen"> <img src="shots/bed.jpg" width="400" alt="Bedroom"> 
+<img src="shots/court.jpg" width="400" alt="Courtyard"> <img src="shots/sitout.jpg" width="400" alt="Sit-out"> <img src="shots/foyer.jpg" width="400" alt="Foyer"> <img src="shots/hall.jpg" width="400" alt="Drawing hall"> <img src="shots/pooja.jpg" width="400" alt="Pooja"> <img src="shots/living.jpg" width="400" alt="Living"> <img src="shots/dining.jpg" width="400" alt="Dining"> <img src="shots/kitchen.jpg" width="400" alt="Kitchen"> <img src="shots/bed.jpg" width="400" alt="Bedroom"> <img src="shots/dress.jpg" width="400" alt="Dressing room"> <img src="shots/tv.jpg" width="400" alt="TV corner"> <img src="shots/screen.jpg" width="400" alt="Patchwork screen"> 
 
 ## First floor
 

@@ -3,12 +3,12 @@ import json,gzip,pickle,sys,os,math,numpy as np
 from scipy import ndimage as nd; from scipy.spatial import ConvexHull
 R=os.path.dirname(os.path.abspath(__file__))+'/../'; sys.path.insert(0,R+'src'); from cams import C; import rooms as RM
 W=pickle.load(open(R+'out/web_locked.pkl','rb')); P=json.load(open(R+'plan.json')); LV=RM.LV
-NICE={'kitchen':'Kitchen','stairs':'Stairs','bedroom':'Bedroom','dining':'Dining','courtyard':'Courtyard','bath':'Bathrooms','living':'Living','foyer':'Foyer','drawing':'Drawing hall','pooja':'Pooja','sitout':'Sit-out','back bedroom':'Back bedroom','east bedroom':'Corner bedroom','landing':'Landing','gallery':'Gallery','baths':'Bathrooms','study':'Kids’ study','west bedroom':'Middle bedroom','garden room':'Indoor garden','office':'Office','long table':'Long table'}
+NICE={'kitchen':'Kitchen','stairs':'Stairs','bedroom':'Bedroom','dining':'Dining','courtyard':'Courtyard','bath':'Bathrooms','dress':'Dressing room','living':'Living','foyer':'Foyer','drawing':'Drawing hall','pooja':'Pooja','sitout':'Sit-out','back bedroom':'Back bedroom','east bedroom':'Corner bedroom','landing':'Landing','gallery':'Gallery','baths':'Bathrooms','study':'Kids’ study','west bedroom':'Middle bedroom','garden room':'Indoor garden','office':'Office','long table':'Long table'}
 rooms=[]
 for n,l,a,b,c,d in RM.ROOMS[:-1]:
     top={'courtyard':11.4}.get(n,LV[l+1]-.2); rooms.append(dict(n=NICE[n],f=l,b=[round(v,2) for v in(a,b,c,d)],y=[LV[l],top]))
 rooms.append(dict(n='Terrace',f=3,b=[-9.2,9.2,-23.2,0],y=[LV[3],40])); rooms.append(dict(n='Garden',f=-1,b=[-60,60,-70,60],y=[-.2,40]))
-T=[('court','Courtyard',0),('foyer','Foyer',0),('hall','Drawing hall',0),('pooja','Pooja',0),('living','Living',0),('dining','Dining',0),('kitchen','Kitchen',0),('bed','Bedroom',0),('gallery1','Gallery',1),('garden1','Indoor garden',1),('study1','Kids’ study',1),('bed1','Back bedroom',1),('office1','Office',1),('meet1','Long table',1),('garden2','Indoor garden',2),('gallery2','Gallery',2),('bed2','Corner bedroom',2),('terrace','Terrace',3),('front','Front',-1),('patio','Patio',-1)]
+T=[('court','Courtyard',0),('sitout','Sit-out',0),('foyer','Foyer',0),('hall','Drawing hall',0),('pooja','Pooja',0),('living','Living',0),('dining','Dining',0),('kitchen','Kitchen',0),('bed','Bedroom',0),('dress','Dressing room',0),('tv','TV corner',0),('screen','Patchwork screen',0),('gallery1','Gallery',1),('garden1','Indoor garden',1),('study1','Kids’ study',1),('bed1','Back bedroom',1),('office1','Office',1),('meet1','Long table',1),('garden2','Indoor garden',2),('gallery2','Gallery',2),('bed2','Corner bedroom',2),('terrace','Terrace',3),('front','Front',-1),('patio','Patio',-1)]
 places=[]
 for k,n,l in T:
     p,t,mm,ed,ee=C[k]; places.append(dict(k=k,n=n,f=l,p=[round(v,2) for v in p],yaw=round(math.atan2(-(t[0]-p[0]),-(t[2]-p[2])),3),pitch=round(math.atan2(t[1]-p[1],math.hypot(t[0]-p[0],t[2]-p[2])),3)))
@@ -27,7 +27,7 @@ for l in range(3):
     G=.05; nx,nz=int(19/G),int(24/G); g=np.zeros((nz,nx),bool); leaf=[]
     def pt(V):
         s=(V[:,1]>LV[l]+.3)&(V[:,1]<LV[l]+1.05)&(abs(V[:,0])<8.95)&(V[:,2]>-23)&(V[:,2]<-.3); i=((V[s,0]+9.5)/G).astype(int); j=((V[s,2]+23.5)/G).astype(int); g[j,i]=True
-    FM={'linen','linenw','boucle','walnut','walnutv','teak','olive','lacquer','rust','ochre','green','dark','blackstone','whitestone','porcelain','granite'}
+    FM={'linen','linenw','boucle','walnut','walnutv','teak','olive','lacquer','rust','ochre','green','dark','blackstone','whitestone','porcelain','granite','greyhide','rusthide','creamlam','greenlam','greenflute','bluelinen','taupe','darkv','oakframe'}
     for q in 'LV':
         for (z,m),(V,I) in W[q].items():
             if z==f'f{l}' and m in FM:

@@ -13,8 +13,12 @@ A cool, calm house that a family really lives in. Lime plaster, stone underfoot,
 | Walls and ceilings | Warm off-white lime plaster, never pure white | 2 m |
 | Floors | Pale marble in big slabs, thin joints | 3.6 m |
 | Courtyard | Loose pebbles round a stone tulsi stand | 2 m |
-| Doors and the pooja | Red-brown teak | 1.1 m |
-| Kitchen | Dark olive doors, walnut island, pale stone tops | 1 m |
+| Doors, and the pooja's carved pair | Red-brown teak | 1.1 m |
+| Kitchen | Cream shutters, pale veined stone, bronze glass, a black-topped island | 1 m |
+| Drawing hall | Red brick tile, woven brown panels, dark wood and grey hide | 1.2 m |
+| Living | Mustard panels between dark carved pillars | 0.4 m |
+| Pooja | Pale marble, deep green flutes, brass lotuses | 2.2 m |
+| Bedroom | Blue floral cork, navy panels, walnut and cane | 0.55 m |
 | One wall here and there | Brick red, the same red as the front arch | 2 m |
 | Cloth | Linen, bouclé, block-printed cotton | 0.5 m |
 

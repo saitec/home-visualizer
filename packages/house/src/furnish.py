@@ -1,5 +1,6 @@
 from pieces import *
 import shell
+import ground as ground_rooms
 PLAN=json.load(open(R+'plan.json')); LMP=shell.D['lamps']
 def fit(l):   # skirting, doors, switches, curtains, downlights: every room of one floor
     y=LV[l]; k=0
@@ -15,12 +16,12 @@ def fit(l):   # skirting, doors, switches, curtains, downlights: every room of o
         for o in ops:
             u,v,t=o; m=(u+v)/2
             if t=='d':
-                k+=1; into=(1 if w['c']>-10 else -1) if X else (1 if w['c']>0 else -1); W=v-u; ang=OPEN.get((l,k),78)
+                k+=1; into=INTO.get((l,k),(1 if w['c']>-10 else -1) if X else (1 if w['c']>0 else -1)); W=v-u; ang=OPEN.get((l,k),78)
                 with (at(u,y,w['c'],0) if X else at(w['c'],y,v,90)): door(W,2.36,ang,side=into)
                 s=into
                 if X: plate(v+.22,y+1.2,w['c']+s*.115,0 if s>0 else 180); 
                 else: plate(w['c']-s*.115,y+1.2,v+.2,90 if -s>0 else -90)
-            if t in'wf' and w['k']=='ext' and v-u>1.0 and (l,round(m,1)) not in NOCURT:   # sheer cloth on a brass rod
+            if t in'wf' and w['k']=='ext' and l and v-u>1.0 and (l,round(m,1)) not in NOCURT:   # sheer cloth on a brass rod
                 s=1 if w['c']<(-10 if X else 0) else -1; f=w['c']+s*.20; lo=y+.03 if t=='f' or v-u>1.8 else y+.78; q=(v-u)*.27
                 for e,(p0,p1) in enumerate(((u-.12,u-.12+q),(v+.12-q,v+.12))): 
                     if X: curtain('curtain',p0,p1,lo,y+2.52,f,seed=k*7+e+l)
@@ -28,11 +29,13 @@ def fit(l):   # skirting, doors, switches, curtains, downlights: every room of o
                 P=[(u-.2,y+2.55,f),(v+.2,y+2.55,f)] if X else [(f,y+2.55,u-.2),(f,y+2.55,v+.2)]; tube('brass',P,.012,10); [ball('brass',.024,*p,12) for p in P]
     for L in LMP:
         if L['f']!=l: continue
-        x,yy,z=L['p']; n=[q for q in LV if q>yy]; 
+        x,yy,z=L['p']
+        if not l and (x>-3.6 and x<1.3 and z>-7.7 or any(p-.08<x<q+.08 and u-.08<z<v+.08 for p,q,u,v in ground_rooms.CEIL)): continue
+        n=[q for q in LV if q>yy]; 
         if z>-1.2: top=yy+.02
         else: top=(n[0] if n else yy)-.18
         lathe('white',[(.062,-.004),(.066,-.001),(.066,.0),(.05,.0),(.048,.0)][::-1],x,top-.003,z,24); cyl('bulb',.046,.004,x,top-.005,z,20); lamp(x,top-.03,z,26 if z<-1.2 else 34,'spot',size=.04,cone=100)
-OPEN={(0,3):86,(0,6):84}
+OPEN={(0,1):0,(0,2):0,(0,5):86}; INTO={(0,5):1}   # doors of the ground floor: shut by the shelves and in the kitchen, turned into the dressing room
 NOCURT={(0,-19.3)}
 def plant(x,y,z,k=0,s=1,pot='planter_pot_clay'):
     n=[('potted_plant_01',None),('potted_plant_02',None),('potted_plant_04',None)][k]; asset(n[0],x,y,z,rnd.random()*360,s)
@@ -40,7 +43,7 @@ def bush(kind,x,y,z,s=1):
     a={'pa':('pachira_aquatica_01',['_a']),'pb':('pachira_aquatica_01',['_b']),'pd':('pachira_aquatica_01',['_d']),'pc':('pachira_aquatica_01',['_c']),'ca':('calathea_orbifolia_01',['_a']),'cb':('calathea_orbifolia_01',['_b']),'cd':('calathea_orbifolia_01',['_d']),'an':('anthurium_botany_01',['01_a']),'ao':('anthurium_botany_01',['04_d']),'fa':('fern_02',['_a']),'fb':('fern_02',['_b']),'fc':('fern_02',['_c']),'sh':('shrub_04',None),'s3':('shrub_03',['_a']),'pw':('periwinkle_plant',None)}[kind]
     asset(a[0],x,y,z,rnd.random()*360,s,only=a[1],center=True)
 def ground():
-    y=LV[0]; fit(0); X,Z=(-3.578+1.291)/2,(-14.9-11.09)/2
+    y=LV[0]; X,Z=(-3.578+1.291)/2,(-14.9-11.09)/2
     # courtyard: black stone cap on the raised edge, river stones, tulsi in the middle, plants in the corners
     x0,x1,z0,z1=-3.578,1.291,-14.9,-11.09; k=.17
     for a in((x0-k,x1+k,z0-k,z0+.02),(x0-k,x1+k,z1-.02,z1+k),(x0-k,x0+.02,z0+.02,z1-.02),(x1-.02,x1+k,z0+.02,z1-.02)): box('blackstone',a[0],a[1],y+.15,y+.175,a[2],a[3],.004)
@@ -58,101 +61,20 @@ def ground():
     bush('sh',X,y+.95,Z,2.6); bush('sh',X+.05,y+.95,Z-.05,2.1)
     for a,b,kn,s in((x0+.75,z0+.75,'pd',1.35),(x1-.7,z0+.7,'pa',1.6),(x0+.6,z1-.6,'an',1.3),(x1-.65,z1-.6,'fb',1.5),(x0+1.3,z0+.5,'fa',1.5),(x0+.45,z0+1.4,'ca',1.35),(x1-1.3,z0+.5,'ao',1.4),(x1-.5,z0+1.35,'cb',1.4),(x0+1.15,z1-.45,'cb',1.1),(x1-1.2,z1-.4,'ca',1.1),(x1-.45,z1-1.3,'fc',1.1),(x0+.4,z1-1.2,'fb',1.1)): bush(kn,a,y+.05,b,s)
     for i,(a,b,h) in enumerate(((-.9,-.5,6.2),(.7,.4,7.1),(-.2,.75,5.4),(.35,-.7,8.4),(-1.3,.35,7.9),(1.35,-.25,5.9),(.05,.05,9.3))): globe(X+a,h,Z+b,12.0,.13,14)
-    # oonjal, the swing, on brass chains
+    # oonjal, the swing: a hide seat on knotted ropes
     with at(-2.35,y,-9.35,0):
-        box('teak',-.85,.85,.43,.475,-.3,.3,.008,2); [box('dark',s*.72-.04,s*.72+.04,.395,.43,-.29,.29,.004) for s in(-1,1)]
+        box('dark',-.95,.95,.40,.44,-.3,.3,.008,2); pad('rusthide',-.93,.93,.44,.50,-.29,.29,.025,.006,9,.003)
         for a in(-1,1):
-            for b in(-1,1): chain(a*.79,.47,2.25,b*.26); tube('brass',[(a*.79,2.25,b*.26),(a*.79,2.75,0)],.007,8); lathe('brass',[(0,0),(.03,0),(.034,.01),(.012,.03),(.02,.05),(0,.06)],a*.79,.475,b*.26,14)
-            chain(a*.79,2.75,3.47,0); lathe('brass',[(0,0),(.05,.02),(.05,.03),(0,.03)],a*.79,3.45,0,16)
-        pad('rust',-.7,.7,.475,.535,-.27,.27,.025,.012,8,.004); cushion('ochre',.44,.44,.17,-.55,.7,-.12,30,66,5); cushion('green',.40,.40,.15,.56,.68,-.1,-34,62,-7)
-    # foyer
-    with at(1.42,y,-6.1,-90): asset('chinese_console_table',0,0,.2,0,(1,1.25,1)); asset('ornate_mirror_01',0,1.72,.02,0,1.55); asset('brass_vase_02',-.55,.83,.2,20,.9); asset('carved_wooden_elephant',.38,.83,.21,-150,2.2); asset('brass_pot_02',.02,.83,.2,30,.72); [ball(['marigold','jasmine'][i%4==0],.026,.02+.085*math.sqrt(i/16)*math.cos(i*2.4),.905+.01*(16-i)/16,.2+.085*math.sqrt(i/16)*math.sin(i*2.4),9) for i in range(17)]
-    asset('gallinera_chair',-3.2,y,-6.8,68); plant(-3.15,y,-5.0,0,1.05); frame('dark',.92,.7,-3.66,y+1.68,-6.0,90,'art1'); rug('rugsoft',-1.1,y,-6.0,2.7,1.6,90)
-    asset('modern_ceiling_lamp_01',-1.1,LV[1]-.18-1.17,-6.0,0,1.0); lamp(-1.1,LV[1]-1.12,-6.0,24,'point',size=.18)
-    # living
-    rug('rugblue',-6.5,y,-9.95,3.1,2.4,0)
-    with at(-4.95,y,-9.95,-90): sofa(2.5,.95,'linen',('rust','green'),3); throw('ochre',.55,1.02,.79,-.33,-.27,.3,2)
-    asset('modern_arm_chair_01',-7.35,y,-11.75,12,.92); asset('modern_arm_chair_01',-6.05,y,-11.8,-9,.92); asset('coffee_table_round_01',-6.5,y,-9.95,20,.82)
-    with at(-6.5,y+.405,-9.95): asset('book_encyclopedia_set_01',-.32,0,.16,15,.9,only=['book01'],rz=0); asset('ceramic_vase_02',.16,0,-.12,0,.72); bush('s3',.16,.16,-.12,.9); asset('tea_set_01',.02,0,.22,0,1,only=['cup_small_01'],center=True); asset('tea_set_01',.02,0,.22,0,1,only=['saucer_circular_03'],center=True)
-    with at(-8.9,y,-9.75,90): asset('modern_wooden_cabinet',0,0,.28,0,.95); tv(1.45,0,1.45,0,0); asset('ceramic_vase_04',-.95,.645,.27,0,.9); asset('brass_vase_03',.92,.645,.25,0,1.3); asset('mantel_clock_01',.62,.645,.25,-8,.8)
-    plant(-8.35,y,-8.35,1,1.25); asset('side_table_tall_01',-4.9,y,-8.35,0,.85); tablelamp(-4.9,y+.645,-8.35,.5,12); asset('ceiling_fan',-6.5,LV[1]-.18,-9.9,15,.95)
-    # dining for eight
-    with at(-6.4,y,-14.82):
-        bm=bmesh.new(); n=40; T=[]; pr=[(0,-.0),(.012,.004),(.016,.02),(.010,.036),(0,.04)]; W,L=.54,1.55
-        pts=[(math.copysign(abs(math.cos(a))**.42,math.cos(a))*W,math.copysign(abs(math.sin(a))**.42,math.sin(a))*L) for a in [i*math.tau/n for i in range(n)]]
-        for d,h in((-.03,0),(.0,.012),(.006,.026),(.0,.038),(-.006,.042)): T.append([bm.verts.new((px*(1+d/W),.705+h,pz*(1+d/L))) for px,pz in pts])
-        for a,b in zip(T,T[1:]): [bm.faces.new((a[i],b[i],b[(i+1)%n],a[(i+1)%n])) for i in range(n)]
-        bm.faces.new(T[-1][::-1]); bm.faces.new(T[0]); bmesh.ops.recalc_face_normals(bm,faces=bm.faces); emit('walnutv',bm,smooth=50)
-        for s in(-1,1): box('dark',-.3,.3,.0,.05,s*1.0-.06,s*1.0+.06,.01); [box('dark',a*.17-.035,a*.17+.035,.05,.66,s*1.0-.05,s*1.0+.05,.008) for a in(-1,1)]; box('dark',-.36,.36,.65,.706,s*1.0-.06,s*1.0+.06,.01)
-        box('dark',-.03,.03,.3,.36,-1.0,1.0,.006)
-        for i,z in enumerate((-1.1,-.37,.37,1.1)):
-            for s in(-1,1): asset('dining_chair_02',s*(.72+(.16 if (i,s)==(2,1) else rnd.uniform(-.01,.03))),0,z+rnd.uniform(-.015,.015),-90*s+rnd.uniform(-4,4)+(14 if (i,s)==(2,1) else 0),.97)
-        box('jute',-.17,.17,.7475,.7505,-1.2,1.2,0); asset('wooden_bowl_01',0,.75,.12,0,1.05); [asset(f,a,.785+h,.12+b,rnd.random()*360,1) for f,a,b,h in(('food_pomegranate_01',-.05,.03,0),('food_apple_01',.06,-.04,0),('food_lime_01',.03,.07,0),('food_apple_01',-.03,-.07,.0),('food_pomegranate_01',.02,.0,.055))]
-        asset('brass_vase_01',0,.75,-.55,0,.55); bush('s3',0,1.10,-.55,1.05); asset('jug_01',.02,.75,.62,140,.9)
-        for z in(-1.1,-.37,.37,1.1):
-            for s in(-1,1): lathe('brass',[(0,.004),(.1,.004),(.125,.012),(.13,.014),(.127,.009),(.1,0),(0,0)],s*.36,.748,z,36); lathe('steel',[(.028,0),(.036,.085),(.034,.085),(.026,.004),(0,.004)],s*.27,.748,z+.2,20)
-        for z in(-.9,0,.9): globe(0,1.62,z,LV[1]-.18-y,.12,13)
-    # kitchen
-    kx,kz=-8.905,-23.02
-    base(kx,kx+.58,kz+.6,-18.09,y,face='x',f=1,drawers=(1,5)); base(kx,-4.6,kz,kz+.6,y,face='z',f=1,drawers=(3,)); base(kx+.58,-6.1,-18.66,-18.06,y,face='z',f=-1,drawers=(1,))
-    box('whitestone',kx,kx+.012,y+.895,y+1.5,kz,-20.1,0); box('whitestone',kx,-7.4,y+.895,y+1.5,kz,kz+.012,0); box('whitestone',-5.4,-4.6,y+.895,y+1.5,kz,kz+.012,0)
-    with zone('f0'):
-        tall(kx,kx+.34,kz+.02,-22.4,y+1.5,.86,'x',1,'olive',1); tall(kx,kx+.34,-21.35,-20.15,y+1.5,.86,'x',1,'olive',2); tall(-5.4,-4.6,kz,kz+.34,y+1.5,.86,'z',1,'olive',2)
-    with at(kx+.25,y,-21.88,90): box('steel',-.45,.45,1.52,1.58,-.25,.24,.004); box('steel',-.16,.16,1.58,3.4,-.25,.06,.003); box('blackglass',-.38,.38,.896,.904,-.22,.26,.002); [(cyl('iron',.055,.012,a,.904,b,20),[box('iron',a+c*.05-.045,a+c*.05+.045,.916,.926,b-.005,b+.005,.001) for c in(-1,1)],[box('iron',a-.005,a+.005,.916,.926,b+c*.05-.045,b+c*.05+.045,.001) for c in(-1,1)]) for a,b in((-.23,-.08),(.23,-.08),(-.23,.14),(.23,.14))]; lamp(0,1.5,.05,5,'spot',size=.03); asset('pot_enamel_01',-.23,.927,-.08,30,.95); asset('brass_pan_01',.23,.927,.12,-60,1)
-    with at(kx+.3,y,-19.3,90): box('steel',-.4,.4,.72,.899,-.2,.2,.02); box('black',-.36,.36,.8985,.9005,-.17,.17,0); tube('brass',[(0,.89,-.23),(0,1.2,-.23),(0,1.27,-.2),(0,1.29,-.12),(0,1.27,-.04),(0,1.2,-.02)],.012,12); tube('brass',[(.06,.91,-.23),(.06,.96,-.23),(.12,.97,-.23)],.007,8)
-    asset('vintage_electric_kettle',kx+.3,y+.895,-20.55,60,.95); asset('wooden_cutting_board',kx+.07,y+1.13,-20.95,90,1,rx=0,rz=82); asset('ceramic_pot',-7.9,y+.895,kz+.3,20,.55); asset('brass_pot_01',-5.05,y+.895,kz+.3,10,.85)
-    [lathe('steel',[(0,0),(.055,0),(.058,.004),(.058,h),(.06,h),(.06,h+.025),(.02,h+.03),(0,h+.03)],-8.55+i*.15,y+.895,kz+.2,24) for i,h in enumerate((.2,.17,.14,.12))]
-    ix0,ix1,iz0,iz1=-7.1,-5.86,-21.35,-19.6; base(ix0+.3,ix1-.02,iz0+.03,iz1-.03,y,face='x',f=1,m='walnutv',drawers=(0,1),topm=False); box('walnutv',ix0+.28,ix0+.3,y,y+.86,iz0+.03,iz1-.03,.001); box('blackstone',ix0,ix1,y+.86,y+.9,iz0,iz1,.004)
-    with at(-6.45,y+.9,-20.4): asset('wicker_basket_01',.12,0,-.45,14,.95); asset('bananas',.12,.02,-.45,40,.95,only=['bunch'],center=True); [asset('food_lime_01',.02+i*.07,.03,-.36+(i%2)*.05,i*70,1) for i in range(3)]; asset('wooden_cutting_board',-.2,0,.38,20,.95); asset('food_pomegranate_01',-.25,.035,.4,0,.95); asset('wooden_spoon',-.05,.045,.42,70,.9)
-    asset('bar_chair_round_01',-7.25,y,-20.95,96,.9); asset('bar_chair_round_01',-7.32,y,-20.1,74,.9)
-    for z in(-20.95,-20.0): globe(-6.45,y+1.72,z,LV[1]-.18,.1,11)
-    tall(-4.5,-3.92,-20.45,-18.07,y,2.36,'x',-1,'walnutv',4,1.32); box('blackglass',-4.505,-4.501,y+1.36,y+1.8,-19.83,-19.28,.002); box('blackglass',-4.505,-4.501,y+.75,y+1.28,-19.83,-19.28,.002)
-    # drawing hall
-    rug('rugred',5.55,y,-8.5,3.7,2.7,0)
-    with at(5.55,y,-10.5,0): sofa(2.9,.98,'boucle',('rust','ochre'),3)
-    with at(8.15,y,-8.5,-90): sofa(2.5,.95,'linen',('green','rust'),3)
-    asset('ArmChair_01',3.15,y,-9.25,84,1.0); asset('ArmChair_01',3.2,y,-7.75,98,1.0); asset('modern_coffee_table_02',5.55,y,-8.5,0,1.0)
-    with at(5.55,y+.37,-8.5): asset('tea_set_01',-.38,0,.3,20,1,only=['teapot'],center=True); asset('tea_set_01',-.18,0,.38,50,1,only=['cup_small_01'],center=True); asset('tea_set_01',-.42,0,.05,10,1,only=['cup_small_02'],center=True); asset('brass_vase_04',.38,0,.28,0,1.3)
-    with at(5.6,y,-5.99,180): asset('ClassicConsole_01',0,0,.33,0,1.02); frame('dark',1.25,.92,0,1.75,0,0,'art2'); frame('dark',.62,.8,-1.4,1.75,0,0,'art3'); frame('dark',.62,.8,1.4,1.75,0,0,'art1'); asset('ceramic_vase_01',-.5,.97,.3,0,1); bush('s3',-.5,1.3,.3,1.2); asset('brass_candleholders',.45,.97,.3,10,.55,only=['holder_01'],center=True); asset('antique_ceramic_vase_01',.12,.97,.3,0,.7)
-    asset('side_table_tall_01',8.35,y,-10.6,0,.95); plant(8.35,y+.72,-10.6,2,1.4); plant(8.3,y,-6.5,0,1.1); asset('side_table_tall_01',3.75,y,-10.65,0,.85); tablelamp(3.75,y+.645,-10.65,.55,12); asset('Chandelier_03',5.55,LV[1]-.18,-8.5,0,1.15); [lamp(5.55+math.cos(a)*.35,LV[1]-.95,-8.5+math.sin(a)*.35,5,'point',size=.05) for a in(.5,2.6,4.7)]
-    # pooja: a carved teak shrine against the inner wall, so prayers face the morning side
-    with at(-4.42,y,-4.3,-90):
-        for i,(w,d,h) in enumerate(((2.3,.98,.14),(2.12,.86,.14),(1.94,.74,.5))): box('teak',-w/2,w/2,i*.14,i*.14+h,-.5,-.5+d,.008,2)
-        for i in range(5): x=-.78+i*.39; box('door',x-.16,x+.16,.36,.7,.235,.25,.006); lathe('brass',[(0,0),(.03,.0),(.02,.012),(0,.018)],0,0,0,12) if 0 else None; [box('teak',x-.10,x+.10,.43,.63,.25,.256,.004)]
-        box('teak',-1.02,1.02,.78,.84,-.5,.3,.01,2); by=.84
-        prof=[(0,0),(.07,0),(.07,.05),(.05,.07),(.062,.10),(.045,.14),(.038,.2),(.05,.25),(.05,.27),(.034,.3),(.03,.62),(.036,.92),(.05,.95),(.05,.98),(.038,1.0),(.055,1.06),(.066,1.09),(.07,1.14),(0,1.14)]
-        for a in(-.86,.86):
-            for b in(-.4,.2): lathe('teak',prof,a,by,b,24)
-        box('door',-.86,.86,by,by+1.14,-.49,-.46,.004)
-        for i in range(9): x=-.72+i*.18; box('teak',x-.012,x+.012,by,by+1.1,-.46,-.44,.004)
-        t=by+1.14; 
-        for i,(w,d,h) in enumerate(((2.02,.86,.09),(2.16,.94,.04),(1.8,.74,.1),(1.94,.82,.035),(1.4,.58,.11),(1.54,.66,.035),(.96,.42,.12),(1.08,.5,.035))): box('teak' if i%2==0 else 'door',-w/2,w/2,t,t+h,-.1-d/2,-.1+d/2,.006,2); t+=h
-        for i in range(11): lathe('teak',[(0,0),(.035,0),(.045,.03),(.03,.07),(.012,.09),(0,.11)],-.95+i*.19,by+1.27,.33,12)
-        lathe('brass',[(0,0),(.1,.0),(.08,.05),(.11,.09),(.09,.15),(.04,.18),(.05,.21),(.012,.27),(0,.36)],0,t,-.1,24)
-        box('rust',-.6,.6,by,by+.012,-.36,.16,.003); box('teak',-.36,.36,by+.012,by+.17,-.36,-.02,.006)
-        with at(0,by+.17,-.19): lampstand(.62)
-        for s in(-1,1): asset('brass_vase_03',s*.5,by+.012,-.18,0,1.25); lathe('brass',[(0,0),(.05,0),(.03,.02),(.05,.04),(.075,.075),(.07,.075),(.03,.05),(0,.05)],s*.2,by+.012,.1,20); lathe('bulb',[(0,0),(.005,.005),(.006,.014),(0,.036)],s*.2,by+.075,.1,8); tube('brass',[(s*.42,by+1.12,.2),(s*.42,by+.86,.2)],.003,5); lathe('brass',[(.045,0),(.042,.02),(.03,.07),(.012,.09),(0,.095)],s*.42,by+.77,.2,18)
-        garland(sag((-.86,by+1.1,.27),(0,by+1.1,.27),.2)+sag((0,by+1.1,.27),(.86,by+1.1,.27),.2),seed=1); garland([(-.9,by+1.08,.27),(-.91,by+.3,.28)],seed=2); garland([(.9,by+1.08,.27),(.91,by+.3,.28)],seed=3)
-        lathe('brass',[(0,.012),(.13,.012),(.16,.03),(.165,.03),(.14,.0),(0,0)],0,.78+.06,.17,30); [ball(['marigold','jasmine','marigold'][i%3],.02,.09*math.cos(i*2.4)*math.sqrt(i/9),.87,.17+.09*math.sin(i*2.4)*math.sqrt(i/9),8) for i in range(9)]
-        for s in(-1,1):
-            with at(s*1.45,0,.25,20*s): lampstand(1.18)
-    kolam(-6.35,y+.0015,-4.3); 
-    with at(-7.55,y,-4.3,90): rug('rugsoft',0,0,0,2.4,1.3)
-    for z in(-3.6,-5.0): 
-        with at(-7.5,y,z,90): box('teak',-.26,.26,.012,.07,-.2,.2,.008,2)
-    asset('brass_diya_lantern',-6.35,LV[1]-.18-.97,-6.2,0,2.55); asset('brass_diya_lantern',-6.35,LV[1]-.18-.97,-2.4,0,2.55); [lamp(-6.35,LV[1]-1.1,z,6,'point',size=.08) for z in(-6.2,-2.4)]
-    plant(-8.35,y,-1.65,0,1.15); plant(-8.4,y,-6.9,1,1.3); box('teak',-8.88,-8.4,y,y+.44,-5.25,-3.4,.012,2); cushion('rust',1.75,.44,.1,-8.64,y+.48,-4.32,90,0,0,.25)
-    # main bedroom
-    with at(7.72,y,-19.85,-90): bed(1.9,2.08,'walnut','linenw','rust','ochre'); [asset('side_table_01',s*1.33,0,-.8,0,.95) for s in(-1,1)]; [tablelamp(s*1.33,.525,-.86,.48,9) for s in(-1,1)]; asset('book_encyclopedia_set_01',-1.4,.525,-.62,-20,.9,only=['book03']); asset('ceramic_vase_03',1.18,.525,-.72,0,.55)
-    rug('rugsoft',6.6,y,-19.85,3.2,2.2,90); asset('mid_century_lounge_chair',4.75,y,-22.0,38,.92); asset('side_table_tall_01',5.75,y,-22.55,0,.72); asset('Ottoman_01',5.35,y,-21.0,40,.72)
-    tall(6.55,8.9,-23.02,-22.45,y,2.5,'z',1,'walnutv',5); 
-    with at(3.73,y,-20.2,90): asset('drawer_cabinet',1.25,0,.27,0,.95); base(-1.1,.55,0,.42,0,.5,'z',1,'walnut','walnut',.82); tv(1.25,-.27,1.32,0,0); asset('ceramic_vase_02',-.85,.535,.22,0,.9); asset('decor',0,0,0) if 0 else None; shelf_books(.86,1.5,1.27,.42,.24,4); asset('brass_vase_04',1.6,1.62,.27,0,1.2)
-    frame('dark',.9,.68,8.9,y+2.02,-19.85,-90,'art2'); plant(8.4,y,-22.5,0,1.05); asset('ceiling_fan',6.2,LV[1]-.18,-19.9,30,.95)
+            for b in(-1,1):
+                tube('dark',[(a*.86,.44,b*.25),(a*.86,2.6,b*.05),(a*.86,3.47,0)],.011,8); [ball('dark',.024,a*.86,h,b*(.25-.2*(h-.44)/2.16),10,.9) for h in(.62,1.1,1.6,2.1)]; lathe('dark',[(0,0),(.03,0),(.034,.01),(.012,.03),(.02,.05),(0,.06)],a*.86,.495,b*.25,14)
+            lathe('dark',[(0,0),(.05,.02),(.05,.03),(0,.03)],a*.86,3.45,0,16)
+        cushion('taupe',.46,.46,.16,-.6,.60,0,8,0,0); cushion('taupe',.46,.46,.16,.6,.60,.02,-12,0,0)
+    rug('rugcarmine',-2.3,y,-9.35,2.7,1.75,0); ground_rooms.rooms()
     # bath and powder
-    basin(8.9,y,-15.0,-90,.95); wc(7.95,y,-16.35,0); basin(5.0,y,-12.6,0,.85); wc(7.4,y,-12.85,0); tall(3.74,4.2,-16.4,-13.2,y,2.4,'x',1,'walnutv',6); box('steel',LX0,LX1,y,y+2.2,LZ1-.02,LZ1,.002)
+    basin(8.9,y,-15.0,-90,.95); wc(7.95,y,-16.35,0); basin(5.0,y,-12.6,0,.85); wc(7.4,y,-12.85,0); box('steel',LX0,LX1,y,y+2.2,LZ1-.02,LZ1,.002)
+    fit(0)
     # stair rail: teak on black steel
     for l in range(2): rail(l)
-    plant(1.0,y,-18.6,0,1.15); asset('side_table_tall_01',3.2,y,-16.0,0,.95); asset('brass_vase_01',3.2,y+.72,-16.0,0,.62); frame('dark',.72,.92,3.49,y+1.65,-14.6,-90,'art3')
 LX0,LX1,LZ1=gx(829)+.12,gx(950)-.12,gz(571)+.0
 def rail(l):
     x0,x1,z0,z1=gx(966),gx(1323),gz(266),gz(513); w=1.143; H=LV[l+1]-LV[l]; r=H/26; y=LV[l]; a=(z1-z0-w)/8; b=(x1-x0-2*w)/9
@@ -160,7 +82,10 @@ def rail(l):
     with zone(f'f{l}'):
         box('step',x1-w,x1,LV[l+1]-.2,LV[l+1]-.0006,z1-.34,z1+.1,0)
         for p in P: tube('iron',[(p[0],p[1]-.02,p[2]),(p[0],p[1]+.9,p[2])],.008,8)
-        T=[(p[0],p[1]+.92,p[2]) for p in P]; tube('teak',T,.026,14); 
+        T=[(p[0],p[1]+.92,p[2]) for p in P]; tube('teak',T,.026,14)
+        if not l:   # square timber posts, and black bars that step along between them
+            for i in(0,4,8,11,14,17,len(P)-1): p=P[i]; box('oakframe',p[0]-.045,p[0]+.045,p[1]-.16,p[1]+1.04,p[2]-.045,p[2]+.045,.006); box('oakframe',p[0]-.055,p[0]+.055,p[1]+1.04,p[1]+1.07,p[2]-.055,p[2]+.055,.006)
+            for a,b in zip(P,P[1:]): [tube('iron',[(a[0],a[1]+h,a[2]),(b[0],b[1]+h,b[2])],.007,6) for h in(.14,.34,.66)]
 def kolam(x,y,z,s=.2):
     arc=lambda r0,r1,a0,a1,b,n=22:[(x+math.cos(a0+(a1-a0)*t+b*math.sin(t*math.pi))*(r0+(r1-r0)*t),y,z+math.sin(a0+(a1-a0)*t+b*math.sin(t*math.pi))*(r0+(r1-r0)*t)) for t in[i/n for i in range(n+1)]]
     ring=lambda r,m,w:ribbon(m,[(x+math.cos(i*math.tau/72)*r,y,z+math.sin(i*math.tau/72)*r) for i in range(73)],w)

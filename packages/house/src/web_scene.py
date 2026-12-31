@@ -39,13 +39,13 @@ for (z,m),ps in BINS.items():
         d=A[:,:,:3].reshape(-1,3); d=d.max(0)-d.min(0); fl=(np.abs(g).max(1)/ar>.975); big=len(ps)==1 and len(A)>400 or d.max()>7
         rug=m.startswith('rug') or m=='jute'
         L=rug or m in FLATS and (ar[fl].sum()/ar.sum()>.8) if big or m in('wall','ceil','ext','floor','trim','gold','accent','bound') else (d.max()>=.7 and sorted(d)[1]>=.4 and m not in('door','linenw','linen') and ar[fl].sum()/ar.sum()>.8 and ar.mean()>.004 and C is None)
-        (FL if L else VT).setdefault((z,m),[]).append(A if L else fine(A,dict(linenw=.12,linen=.12,rust=.12,ochre=.12,green=.12,boucle=.12,curtain=.2).get(m,.45 if m in('door','step','brass') else .3)))
+        (FL if L else VT).setdefault((z,m),[]).append(A if L else fine(A,dict(linenw=.12,linen=.12,rust=.12,ochre=.12,green=.12,boucle=.12,curtain=.2,drape=.2,taupe=.14,bluelinen=.14,dark_cloth=.14,greyhide=.16,rusthide=.16).get(m,.45 if m in('door','step','brass') else .3)))
 def weld(A):   # shared corners become one point
     k=np.round(A.reshape(-1,A.shape[2])*np.array(([2000]*3+[60]*3+[2000]*2+[100]*9)[:A.shape[2]])).astype(np.int64); _,i,inv=np.unique(k,axis=0,return_index=True,return_inverse=True); inv=inv.ravel(); u,first=np.unique(inv,return_index=True); o=np.argsort(first); r=np.empty_like(o); r[o]=np.arange(len(o)); return A.reshape(-1,A.shape[2])[i[o]],r[inv].reshape(-1,3)
 def keyof(A): P=A[:,:,:3]; g=np.cross(P[:,1]-P[:,0],P[:,2]-P[:,0]); g/=np.linalg.norm(g,axis=1,keepdims=True)+1e-12; k=np.c_[np.round(P.mean(1)*400),np.round(g*4)].astype(np.int64); return (k*np.array([73856093,19349663,83492791,2654435761,40503,9176501])).sum(1)
 HID={}
 if os.path.exists(R+'out/hidden.pkl') and 'all' not in sys.argv: HID=pickle.load(open(R+'out/hidden.pkl','rb')); print('hidden faces known')
-seen=lambda z,A,m='':A[~np.isin(keyof(A),HID[z])] if z in HID and m!='curtain' else A   # cloth is one sheet: never judge it by its back
+seen=lambda z,A,m='':A[~np.isin(keyof(A),HID[z])] if z in HID and m not in('curtain','drape') else A   # cloth is one sheet: never judge it by its back
 # ---- flat things: charts for the light pictures ----
 DENS={'f0':34,'f1':27,'f2':27,'f3':10,'out':11}; W={'f0':2048,'f1':2048,'f2':2048,'f3':1024,'out':1024}
 def charts(z):
@@ -104,7 +104,8 @@ for z in('f0','f1','f2','f3','out'):
     W_=W[z]; ch=charts(z)
     for m,A in ch.items(): WEB['L'][z,m]=weldl(A)
 for (z,m),ps in VT.items():
-    A=seen(z,np.concatenate(ps),m); WEB['V'][z,m]=weld(A)
+    A=seen(z,np.concatenate(ps),m)
+    if len(A): WEB['V'][z,m]=weld(A)
 for k,ps in NL.items(): WEB['N'][k]=weld(np.concatenate(ps))
 # ---- scans: lighter copies ----
 TREE={'jacaranda_tree','island_tree_02'}; use={}; TREES=[]
