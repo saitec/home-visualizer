@@ -29,7 +29,7 @@ And the buttons:
 | Speaker | Button sounds on or off |
 | Corners | Full screen |
 
-[Watch the film here](docs/film.mp4) if you'd rather not open the page.
+[Watch the film here](docs/film.mp4) if you'd rather not open the page. This copy still shows the old ground floor; the button on the page plays the new one.
 
 | Courtyard | Kitchen |
 | --- | --- |
@@ -41,7 +41,7 @@ Those four are straight from the page. The same house, drawn slowly in Blender, 
 
 ![The courtyard, drawn in Blender](docs/stills/courtyard.jpg)
 
-There are six of these, 2560 pixels wide, good for printing. Every picture is in the [tour](docs/tour.md).
+There are six of these, 1920 pixels wide, good for printing. Every picture is in the [tour](docs/tour.md).
 
 There's a second, simpler page too: [see it being built, step by step](https://saitec.github.io/home-visualizer/build/), from empty land to the lamp at the door.
 
@@ -166,6 +166,7 @@ Ten minutes keeps it healthy:
 ## What's still not perfect
 
 - The first floor is drawn like the second. They're meant to be nearly the same, but it isn't exact.
+- The saved film and moving pictures in `docs` are older than the ground floor. Run `npm run clips` to make them again.
 - The front door and the gate don't swing open. Use Places to get to the sit-out.
 - The washroom behind the patchwork screen is shut away, because the screen's sliding door is drawn closed.
 - There are two lights, morning and evening. The hours between are a blend of the two.

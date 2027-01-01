@@ -1,8 +1,8 @@
 # The tour
 
-The pictures come from the real site, taken by `npm run shots`. The films come from `npm run clips`. The six big stills are drawn slowly in Blender, 2560 pixels wide.
+The pictures come from the real site, taken by `npm run shots`. The films come from `npm run clips`. The six big stills are drawn slowly in Blender, 1920 pixels wide.
 
-**[Watch the film](film.mp4)**, 58 seconds, from the plan to the front of the house at dusk.
+**[Watch the film](film.mp4)**, 53 seconds, from the plan to the front of the house at dusk. This file and the moving pictures below still show the old ground floor. The film button on the page plays the new one, until `npm run clips` is run again on a fast computer.
 
 ![Walking from the foyer to the dining table](walk.gif)
 
