@@ -14,7 +14,7 @@ def add(T):
         q=P.mean(1); s_=e.max()*.6; P=P[(q[:,0]>X0-s_)&(q[:,0]<X1+s_)&(q[:,2]>Z0-s_)&(q[:,2]<Z1+s_)]
 def put(P):
     q=np.concatenate([P.reshape(-1,3),P.mean(1)]); i=np.floor((q[:,0]-X0)/C).astype(int); j=np.floor((q[:,2]-Z0)/C).astype(int); k=np.floor((q[:,1]-Y0)/VY).astype(int); ok=(i>=0)&(i<nx)&(j>=0)&(j<nz)&(k>=0)&(k<ny); i,j,k,y=i[ok],j[ok],k[ok],q[ok,1]; occ[j,i,k]=True; np.maximum.at(top,(j,i,k),y)
-SKIP={'curtain','bulb'}
+SKIP={'curtain','drape','bulb'}
 for q in 'LVN':
     for (z,m),(V,I) in W[q].items():
         if m in SKIP: continue
@@ -40,7 +40,7 @@ j,i,y=j[good],i[good],y[good]
 import collections
 cell=collections.defaultdict(list)
 for a,(p,q,h) in enumerate(zip(j,i,y)): cell[p,q].append((h,a))
-START=[(-1,.47,-8),(-10.6,.2,-14),(-1,.08,2.2),(-7.5,0,14),(7,.1,2.5),(0,11.43,-8),(-6,7.8,-.5),(6,4.12,-.5),(6,7.8,-.5),(-1,.0,9),(0,0,18)]; ii,jj=(i+.5)*C+X0,(j+.5)*C+Z0; Q=[int(np.argmin(abs(ii-a)+abs(jj-c)+3*abs(y-b))) for a,b,c in START]; seen=set(Q)
+START=[(-1,.47,-8),(-1.1,.46,-2.4),(-10.6,.2,-14),(-1,.08,2.2),(-7.5,0,14),(7,.1,2.5),(0,11.43,-8),(-6,7.8,-.5),(6,4.12,-.5),(6,7.8,-.5),(-1,.0,9),(0,0,18)]; ii,jj=(i+.5)*C+X0,(j+.5)*C+Z0; Q=[int(np.argmin(abs(ii-a)+abs(jj-c)+3*abs(y-b))) for a,b,c in START]; seen=set(Q)
 while Q:
     a=Q.pop()
     for d in((0,1),(1,0),(0,-1),(-1,0)):

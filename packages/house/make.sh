@@ -15,6 +15,6 @@ for s in $steps; do echo "== $s"; case $s in
   pack)       $P src/web_scene.py; cp out/web.pkl out/web_locked.pkl; $P src/textures.py; $P src/walkmap.py; $P src/export.py geo; $P src/sky.py; $P src/trees.py ;;
   walk)       $P src/walkmap.py; $P src/sitedata.py ;;
   light)      for z in f0 out f1 f2 f3; do for k in day eve; do $P src/bake.py $k "$SPP" $z; done; done; $P src/export.py light ;;   # the slow one, over an hour
-  publish)    mkdir -p ../../apps/web/src/home; cp -r web/. ../../apps/web/src/home/; (cd ../.. && npm run build && node packages/house/seen.cjs && node packages/house/thumbs.cjs && npm run build) ;;
+  publish)    mkdir -p ../../apps/web/src/home; cp -r web/. ../../apps/web/src/home/; (cd ../.. && npm run build && node packages/house/seen.cjs && npm run build && node packages/house/thumbs.cjs && npm run build) ;;
   *) echo "I don't know the step $s"; exit 1 ;;
 esac; done

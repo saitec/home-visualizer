@@ -13,8 +13,9 @@ RN=np.random.default_rng(2)
 def shell():
     for m in D['meta']:
         k=m['name']; t=m['t0']; car=k[:3] in('rr-','ca-')
-        if k in DROP or m['tag'] in('scaffold','pegs','pits','props0','props1','props2','sand') or k[0]=='#' or t in(10.75,10.8): continue
+        if k in DROP or m['tag'] in('scaffold','pegs','pits','props0','props1','props2','sand') or k[0]=='#' or t in(10.75,10.8,9.05,9.15,9.3,9.4): continue   # the front door now stands on the foyer wall, so the arch is open
         P=A(m['p']).reshape(-1,3,3).copy(); N=A(m['n']).reshape(-1,3,3).copy(); g=np.cross(P[:,1]-P[:,0],P[:,2]-P[:,0]); ar=np.linalg.norm(g,axis=1); f=(g*N.mean(1)).sum(1)<0; P[f]=P[f][:,::-1]; N[f]=N[f][:,::-1]; ok=ar>1e-9; P,N=P[ok],N[ok]
+        if m['home']=='f0': q=P.mean(1); s=(q[:,2]>-1.12)&(q[:,2]<-.62)&(q[:,0]>-8.96)&(q[:,0]<-3.85)&(q[:,1]>.4)&(np.abs(P[:,:,2]-q[:,None,2]).max(1)<.2)&(k not in('ext','frame','inn','floor')); P[s,:,2]-=.6   # the pooja is 20 feet deep
         U=C=None
         if not car and k not in('pebbles','floor','road','grass','earth','tile') and 'u' not in m:   # overlapping boards share faces: shrink each by a hair so none sit exactly on another
             i=0; q=.6 if k in('ext','frame','inn') else 1
@@ -25,7 +26,7 @@ def shell():
         if 'u' in m: U=A(m['u']).reshape(-1,3,2).copy(); U[f]=U[f][:,::-1]; U=U[ok]
         n=NAME.get(k,k); z=m['home'] if m['home'] not in('site','front') else 'out'; c=P.mean(1); nn=N.mean(1); q=c+nn*.12
         inside=(np.abs(q[:,0])<8.95)&(q[:,2]>-23.1)&(q[:,1]<11.4)&(q[:,1]>.3); g0=q[:,1]<4.05
-        zf=np.where(g0,np.where(q[:,0]>1.45,-5.8,np.where(q[:,0]<-3.7,-1.0,-.02)),np.where((q[:,1]<7.6)&(q[:,0]>-3.6)&(q[:,0]<1.45),-.02,np.where((q[:,0]>-3.6)&(q[:,0]<1.45),-1.62,-1.36))); inside&=q[:,2]<zf
+        zf=np.where(g0,np.where(q[:,0]>1.45,-5.8,np.where(q[:,0]<-3.7,-1.38,-.02)),np.where((q[:,1]<7.6)&(q[:,0]>-3.6)&(q[:,0]<1.45),-.02,np.where((q[:,0]>-3.6)&(q[:,0]<1.45),-1.62,-1.36))); inside&=q[:,2]<zf
         with zone(z):
             def go(mt,s): 
                 if s.any(): raw(mt,P[s],N[s],None if U is None or k!='jaali' else U[s],None if C is None else C[s])
@@ -35,7 +36,7 @@ def shell():
             elif k in('ext','accent','tan','trim','gold','stone'): go('wall',inside); go(n,~inside)
             elif k=='frame': 
                 gl=(nn[:,1]<-.5)&~inside&(q[:,1]>2); go('ceil',inside|gl); go('ext',~inside&~gl)
-            elif k=='ashlar': s=(c[:,2]<-19)&(c[:,2]>-24); go('step',s); go('ashlar',~s)
+            elif k=='ashlar': s=(c[:,2]<-19)&(c[:,2]>-24); r=m['home']=='f0'; go('step',s); st=~s&r&(q[:,1]<.7); go('redgranite',st); go('ashlar',~s&~st)
             elif k=='wood' and t in(8.3,8.38,8.46): pass    # room doors are rebuilt with panels, frames and handles
             elif car: SPEC[n]; go(n,al)
             elif k=='floor': go('floor',al)
